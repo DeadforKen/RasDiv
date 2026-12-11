@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      ============================ Permisos ============================
+
+      La app declara sus propios permisos, y ninguno protege datos personales. El único que
+      pide confirmación al usuario es POST_NOTIFICATIONS, y solo si enciende la notificación
+      persistente.
+
+        · INTERNET                -> consultar las APIs de tasas.
+        · ACCESS_NETWORK_STATE    -> ConnectivityObserver, para no intentar red cuando no hay.
+        · REQUEST_INSTALL_PACKAGES -> abrir el instalador del sistema con el APK descargado.
+        · POST_NOTIFICATIONS     -> notificación persistente (opcional, pedida en contexto).
+        · FOREGROUND_SERVICE(+_DATA_SYNC/_SPECIAL_USE) -> mantener viva esa notificación.
+
+      Sobre REQUEST_INSTALL_PACKAGES, que antes faltaba y hacía imposible el botón «Instalar»:
+      desde Android 8 (API 26) una app que apunta a API > 25 y entrega un APK al instalador
+      —da igual si con ACTION_VIEW o con ACTION_INSTALL_PACKAGE— **debe** declarar este
+      permiso; sin él el sistema rechaza la instalación y el usuario ve un error del
+      instalador sin explicación. No da acceso a datos ni a ninguna capacidad del dispositivo:
+      solo permite pedir la instalación, y el usuario sigue decidiendo en la pantalla del
+      sistema **y** en el ajuste «instalar apps desconocidas» de esta app (que
+      `UpdateInstaller` comprueba antes de intentarlo, con `canRequestPackageInstalls()`).
+
+      La app NO pide ubicación, contactos, almacenamiento ni cámara. Si algún día el APK
+      muestra en "Permisos" algo que no sea de esta lista, viene de una librería y hay que
+      decidir si se acepta o se elimina con tools:node="remove".
+
+      ── Permisos que llegan del manifiesto fusionado ────────────────────────────────────
+      WorkManager (sincronización en segundo plano) aporta:
+        · WAKE_LOCK            -> mantiene la CPU despierta durante el trabajo.
+        · RECEIVE_BOOT_COMPLETED -> reprograma el trabajo periódico tras reiniciar.
+        · FOREGROUND_SERVICE    -> lo necesita su SystemForegroundService, declarado por
+                                   la propia librería; si se quita solo el permiso, la app
+                                   puede morir con SecurityException si algún día se usa
+                                   trabajo expeditivo. Se dejan, son de la librería.
+      LeakCanary, cuando está activo (solo en debug y solo si se pide con
+      -Pdivtrack.leakcanary=true), aporta READ/WRITE_EXTERNAL_STORAGE y POST_NOTIFICATIONS
+      desde su propio manifiesto. Por eso está apagado por defecto: en un build de uso diario
+      no debe aparecer ni un permiso que la app no use. Ver app/build.gradle.kts.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!--
+      Necesario para que el instalador del sistema acepte el APK que la app le entrega
+      (Android 8+). No es un permiso de acceso a datos: la confirmación sigue siendo del
+      usuario, primero con el ajuste de «apps desconocidas» y después en la pantalla del
+      instalador.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Permiso para servicio en primer plano (notificación persistente de tasas). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14+ exige el permiso del tipo concreto que declare el servicio. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!--
+      Tipo `specialUse`: la notificación solo muestra información; no descarga nada. Se usa en
+      Android 14+ porque `dataSync` tiene un techo de 6 horas cada 24 desde Android 15 y
+      apagaría una notificación pensada para quedarse.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Permiso para mostrar notificaciones (requerido para el servicio en primer plano). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      `enableOnBackInvokedCallback` solo existe desde API 33 y minSdk es 31: en 31–32 el
+      sistema lo ignora y la app funciona igual. Se mantiene a propósito (gestos de retroceso
+      predictivo en 33+) y se acalla el aviso de Lint, que aquí es un falso positivo de
+      compatibilidad, no un defecto.
+    -->
+    <application
+        android:name=".DivTrackApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:ignore="UnusedAttribute"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.DivTrack.Starting"
+        android:usesCleartextTraffic="false">
+
+        <!--
+          Aceleración por hardware explícita. Es el valor por defecto en cualquier app con
+          targetSdk moderno, así que esto no cambia nada en el dispositivo: existe para que
+          quede escrito y para que nadie (ni una librería al fusionar manifiestos) lo apague
+          por accidente. Si la app "va lenta", el problema no está aquí: Compose siempre
+          dibuja en la GPU, y lo que se ve como falta de aceleración es jank de
+          recomposición o trabajo en el hilo principal.
+
+          `usesCleartextTraffic="false"` + `networkSecurityConfig`: todo el tráfico es HTTPS
+          (las dos APIs de tasas lo son) y no queremos que un futuro cambio de endpoint lo
+          degrade a HTTP en silencio.
+        -->
+
+        <!--
+          WorkManager con inicialización bajo demanda: DivTrackApplication implementa
+          Configuration.Provider para inyectarle el HiltWorkerFactory, así que el inicializador
+          que androidx.startup lanza al arrancar sobra y además pisaría esa configuración
+          (es un error fatal de lint, no un aviso: la app arrancaría con la configuración por
+          defecto y el worker se quedaría sin dependencias).
+
+          Se elimina solo ese nodo, no el agregador de startup: otras librerías lo siguen usando.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.DivTrack.Starting"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Servicio en primer plano para la notificación persistente de tasas.
+
+          `dataSync|specialUse`: el código elige `specialUse` en API 34+ y `dataSync` en
+          31–33 (donde `specialUse` todavía no existe). Declarar los dos es lo que permite
+          compilar el mismo manifiesto para las tres versiones.
+        -->
+        <service
+            android:name=".service.RateNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Muestra las tasas de cambio vigentes en una notificación persistente" />
+        </service>
+
+        <!--
+          Widgets de tasas de cambio. Los tres comparten el worker y la caché: cada uno solo
+          cambia el layout (clásico 4x2, minimal 2x2, detallado 4x3 con paralelo y brecha).
+        -->
+        <receiver
+            android:name=".widget.RateWidgetProvider"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rate_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MinimalRateWidgetProvider"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rate_widget_minimal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DetailRateWidgetProvider"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rate_widget_detail_info" />
+        </receiver>
+
+    </application>
+
+</manifest>

@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English translation. Missing keys fall back to the Spanish default in values/. -->
+<resources>
+
+    <!-- ============================== Navigation ============================== -->
+    <string name="nav_dashboard">Rates</string>
+    <string name="nav_calculator">Calculator</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- ============================== Welcome ============================== -->
+    <string name="welcome_title">Your daily dollar, clear and current</string>
+    <string name="welcome_subtitle">See today\'s dollar rate and convert amounts in seconds.</string>
+    <string name="welcome_rates_title">Rates with clear sources</string>
+    <string name="welcome_rates_body">The official dollar always comes first. The parallel rate is optional and can be enabled in Settings.</string>
+    <string name="welcome_calculator_title">Instant calculator</string>
+    <string name="welcome_calculator_body">Convert between dollars and bolivars as you type. The result updates on every keystroke.</string>
+    <string name="welcome_sync_title">Automatic updates</string>
+    <string name="welcome_sync_body">The app can refresh rates in the background. Android may delay this work based on battery, connectivity, and device restrictions.</string>
+    <string name="welcome_disclaimer">Rates are informational and may change. Verify the value before making a decision.</string>
+    <string name="welcome_continue">Get started</string>
+    <string name="welcome_save_failed">Could not save your choice. Check storage and try again.</string>
+
+    <!-- ============================== Dashboard ============================== -->
+    <string name="dashboard_title">Dollar today</string>
+    <string name="rate_card_title">%1$s dollar</string>
+    <string name="rate_provider">Source: %1$s</string>
+    <string name="rate_unavailable">Official rate unavailable</string>
+    <string name="rate_loading_provider">Checking official sources…</string>
+    <string name="rate_updated_at">Updated %1$s</string>
+    <string name="rate_checked_at">Checked %1$s</string>
+    <string name="rate_stale_warning">This figure has not been updated</string>
+    <string name="spread_title">Difference from the official rate</string>
+    <string name="spread_value">%1$s above the official rate (%2$s)</string>
+    <string name="spread_unavailable">Both rates are needed to compute the difference</string>
+    <string name="dashboard_disclaimer">Informational rates from public sources. DivTrack is not an official entity. Verify the value before trading.</string>
+    <string name="loading_rates">Updating rates…</string>
+
+    <!-- ============================== Calculator ============================== -->
+    <string name="calculator_title">Calculator</string>
+    <string name="calculator_amount_usd">Amount in dollars</string>
+    <string name="calculator_amount_bs">Amount in bolivars</string>
+    <string name="calculator_rate_line">Applied rate: %1$s Bs per USD</string>
+    <string name="calculator_hint">Type an amount. The result appears instantly.</string>
+    <string name="calculator_no_rate">No rates. Update them on the Rates tab.</string>
+    <string name="result_mirror_bs">Total in bolivars</string>
+    <string name="result_mirror_usd">Total in USD</string>
+    <string name="action_swap_direction">Swap direction</string>
+    <string name="action_copy_breakdown">Copy result</string>
+    <string name="action_clear">Clear</string>
+    <string name="copy_done">Breakdown copied to clipboard</string>
+    <string name="copy_title">DIVTRACK · CONVERSION</string>
+    <string name="copy_direction_usd_to_bs">Dollars → bolivars</string>
+    <string name="copy_direction_bs_to_usd">Bolivars → dollars</string>
+    <string name="copy_amount_usd">Amount entered: $%1$s</string>
+    <string name="copy_amount_bs">Amount entered: Bs. %1$s</string>
+    <string name="copy_rate">Rate applied: %1$s · %2$s Bs/USD</string>
+    <string name="copy_total">TOTAL: $%1$s USD · %2$s Bs</string>
+    <string name="copy_signature">Calculated with DivTrack</string>
+
+    <!-- ============================== Settings ============================== -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_helper">System mode follows the Android setting.</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <!-- Optional beta appearance -->
+    <string name="beta_appearance_title">New appearance (Beta)</string>
+    <string name="beta_appearance_helper">Try the redesigned interface. Turn this switch off to return to the current design.</string>
+    <string name="beta_customization_title">Customization</string>
+    <string name="beta_customization_helper">Tune the beta to your screen. None of this affects rates or calculations.</string>
+    <string name="beta_density">Density</string>
+    <string name="beta_density_comfortable">Comfortable</string>
+    <string name="beta_density_compact">Compact</string>
+    <string name="beta_text_scale">Text size</string>
+    <string name="beta_oled_title">Pure OLED black</string>
+    <string name="beta_oled_helper">True black background in dark mode. Saves battery on OLED screens.</string>
+    <string name="beta_details_title">Show secondary details</string>
+    <string name="beta_details_helper">Provider, update time, trend and legal notice.</string>
+    <string name="beta_badge">BETA</string>
+    <string name="beta_tagline">Clear rates. Confident decisions.</string>
+    <string name="beta_reset">Reset appearance</string>
+    <string name="beta_welcome_hint">You can turn this appearance on or off anytime in Settings.</string>
+    <string name="settings_default_source">Default rate</string>
+    <string name="settings_default_source_helper">Used when the calculator opens.</string>
+    <string name="settings_show_parallel_rate">Show parallel rate</string>
+    <string name="settings_show_parallel_rate_helper">Add the parallel rate and rate gap to the rates panel.</string>
+    <string name="settings_persistent_notification">Persistent notification</string>
+    <string name="settings_persistent_notification_helper">Shows current rates in an ongoing notification. The notification may use battery.</string>
+    <string name="settings_hide_unofficial_rate">Hide unofficial rate</string>
+    <string name="settings_hide_unofficial_rate_helper">Hides the parallel rate in both the interface and the persistent notification.</string>
+    <string name="settings_custom_rates">Custom rates</string>
+    <string name="settings_custom_rates_helper">Enter the rates manually. Leave the field empty (or 0) to use the automatic value.</string>
+    <string name="settings_custom_official_rate">Custom official rate</string>
+    <string name="settings_custom_parallel_rate">Custom parallel rate</string>
+    <string name="settings_custom_rate_automatic">Empty or 0 = automatic value</string>
+    <string name="settings_custom_rate_invalid">Enter a rate greater than 0, or leave the field empty</string>
+    <string name="settings_provider">Preferred data source</string>
+    <string name="settings_provider_helper">It is queried first when syncing; the other sources act as fallbacks.</string>
+    <string name="provider_automatic">Auto</string>
+    <string name="provider_dolarapi">DolarAPI</string>
+    <string name="provider_yadio">Yadio</string>
+    <string name="provider_exchangerateapi">ER-API</string>
+    <string name="provider_dolarvzla">DolarVZLA</string>
+    <string name="settings_auto_sync">Background sync</string>
+    <string name="settings_auto_sync_helper">Attempts to update rates while the app is closed. Android may delay background work to save battery.</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_wifi_only_helper">Background sync runs only on Wi-Fi or unmetered networks.</string>
+    <string name="settings_interval">Frequency</string>
+    <string name="settings_interval_minutes">%1$d min</string>
+    <string name="settings_interval_hours">%1$d hr</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_developer">Developed by LiebeBlack</string>
+    <string name="settings_providers">Providers</string>
+    <string name="settings_providers_value">dolarapi.com (official and parallel) · yadio.io (parallel fallback) · open.er-api.com (official fallback)</string>
+    <string name="settings_providers_status_title">Data source status</string>
+    <string name="settings_providers_status_helper">Checks the three APIs right now and shows which rate each one returned.</string>
+    <string name="settings_providers_check_now">Check sources now</string>
+    <string name="settings_providers_checking">Checking…</string>
+    <string name="provider_sources_none">No usable response</string>
+    <string name="provider_last_data">Last data: %1$s</string>
+    <string name="provider_no_timestamp">No timestamp from the provider</string>
+    <string name="settings_disclaimer_title">Disclaimer</string>
+    <string name="settings_disclaimer_value">DivTrack is neither an exchange house nor an official body: it shows quotes from public sources and is not liable for decisions made with them.</string>
+    <string name="settings_saved">Preference saved</string>
+    <string name="settings_save_failed">Couldn\'t save the preference. Try again</string>
+
+    <!-- ============================== Updates ============================== -->
+    <!-- apk_missing / no_installer / allow_install live in :app: they are messages shown by
+         UpdateInstaller, which lives in the app module (nonTransitiveRClass=true). -->
+    <string name="msg_update_available">A new version is available: %1$s</string>
+    <string name="msg_update_current">You already have the latest published version</string>
+
+    <!-- ============================== States and messages ============================== -->
+    <string name="action_refresh">Refresh rates</string>
+    <string name="action_retry">Retry</string>
+
+    <!-- Calculator: sync -->
+    <string name="calculator_sync_failed">Couldn\'t refresh the rate: using the last saved one</string>
+    <string name="source_oficial">Official</string>
+    <string name="source_paralelo">Parallel</string>
+    <!-- Long names: only used by the clipboard text. -->
+    <string name="source_oficial_long">Official (BCV)</string>
+    <string name="source_paralelo_long">Parallel (market)</string>
+    <string name="trend_up">Up since previous close</string>
+    <string name="trend_down">Down since previous close</string>
+    <string name="trend_flat">Unchanged since previous close</string>
+    <string name="msg_rates_updated">Rates updated</string>
+    <string name="msg_partial_update">Partial update: one of the sources did not respond</string>
+    <string name="msg_offline_showing_cache">Offline. Showing the last saved rates.</string>
+    <string name="msg_offline_no_data">Offline with no saved rates</string>
+    <string name="msg_stale_data">One rate has not been updated. The last published figure is shown.</string>
+    <string name="msg_parallel_missing">The parallel rate has no data yet. It will appear as soon as a source publishes it.</string>
+    <string name="msg_cache_rebuilt">The local database was rebuilt. Rates will return with the next update.</string>
+    <string name="msg_providers_checked">Sources OK: %1$d of %2$d</string>
+    <string name="settings_providers_check_failed">The sources could not be checked. Try again</string>
+
+    <!-- ============================== Network errors ============================== -->
+    <string name="error_timeout">The provider took too long to respond. Try again</string>
+    <string name="error_no_connection">No internet connection. Check your data or wifi</string>
+    <string name="error_provider_down">The rate source is failing (%1$d). Try again later</string>
+    <string name="error_provider_changed">The rate source changed its address (HTTP 404)</string>
+    <string name="error_rate_limited">The source rate-limited the requests. Wait a moment</string>
+    <string name="error_http">Unexpected response from the source (HTTP %1$d)</string>
+    <string name="error_parse">The source returned data that could not be read</string>
+    <string name="error_storage">The local database could not save the data. Try again</string>
+    <string name="error_unknown">Could not fetch the rates</string>
+    <string name="action_open_network_settings">Open network settings</string>
+
+</resources>
