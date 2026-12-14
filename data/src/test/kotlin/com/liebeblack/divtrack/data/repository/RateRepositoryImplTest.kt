@@ -106,6 +106,29 @@ class RateRepositoryImplTest {
     }
 
     @Test
+    fun `reutiliza la pasada reciente dentro de la ventana de coalescencia`() = runTest {
+        val provider = FakeRateProvider(
+            id = "DolarAPI",
+            priority = 0,
+            rates = listOf(rate(SourceKeys.OFICIAL, 859.06)),
+        )
+        val repository = repository(provider)
+
+        repository.refreshRates()
+        assertEquals(1, provider.fetchLatestCalls)
+
+        // Otra pantalla (o el widget) abre medio minuto después: no hay pasada nueva.
+        clock.nowMillis += 30_000
+        repository.refreshRates()
+        assertEquals(1, provider.fetchLatestCalls)
+
+        // Pasada la ventana de 60 s, la siguiente sí sale a la red.
+        clock.nowMillis += 31_000
+        repository.refreshRates()
+        assertEquals(2, provider.fetchLatestCalls)
+    }
+
+    @Test
     fun `si todo falla devuelve error y no toca los datos guardados`() = runTest {
         val repository = repository(
             FakeRateProvider(id = "DolarAPI", priority = 0, failing = true),

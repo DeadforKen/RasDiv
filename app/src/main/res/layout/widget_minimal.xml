@@ -4,7 +4,7 @@
 
   Fondo semitransparente y una sola columna centrada. El `autoSizeTextType` conserva la cifra
   en una línea al reducir el widget a 1x1 o al subir la fuente del sistema: es una función de
-  TextView (minSdk 31), no de RemoteViews.
+  TextView (API 26+), no de RemoteViews.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -39,7 +39,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="@string/widget_loading"
-        android:textSize="10sp"
+        android:textSize="11sp"
         android:textColor="@color/widget_text_secondary"
         android:gravity="center"
         android:maxLines="1"

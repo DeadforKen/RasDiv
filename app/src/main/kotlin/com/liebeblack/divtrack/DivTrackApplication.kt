@@ -11,6 +11,7 @@ import com.liebeblack.divtrack.domain.repository.RateRepository
 import com.liebeblack.divtrack.domain.repository.SettingsRepository
 import com.liebeblack.divtrack.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,9 @@ class DivTrackApplication : Application(), Configuration.Provider {
     /** Scope de proceso: la observación vive lo que viva la app (una sola consulta a Room). */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** La observación del widget se arranca una sola vez, y solo si hace falta. */
+    private val widgetObserverStarted = AtomicBoolean(false)
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -56,7 +60,21 @@ class DivTrackApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        observeRatesForWidget()
+        // Sin widgets colocados no hay nada que pintar: no se abre el observador de Room ni
+        // se leen preferencias en el arranque. Ahorra trabajo y una consulta a disco en los
+        // teléfonos lentos. Si el proceso nace porque se colocó un widget, `BaseRateWidget`
+        // llama a [startWidgetObserverIfNeeded] en cuanto el widget está enlazado.
+        if (WidgetUpdater.hasAnyWidget(this)) startWidgetObserverIfNeeded()
+    }
+
+    /**
+     * Arranca la observación que mantiene los widgets al día, una sola vez.
+     *
+     * Es `internal` porque los proveedores de widgets viven en este mismo módulo y son
+     * quienes saben cuándo se coloca uno nuevo.
+     */
+    internal fun startWidgetObserverIfNeeded() {
+        if (widgetObserverStarted.compareAndSet(false, true)) observeRatesForWidget()
     }
 
     /**
@@ -74,6 +92,11 @@ class DivTrackApplication : Application(), Configuration.Provider {
             settingsRepository.observeSettings(),
         ) { rates, settings -> rates to settings }
             .onEach { (rates, settings) ->
+                // Sin widgets colocados no hay nada que pintar: se evita la escritura en
+                // SharedPreferences y el recorrido de los tres proveedores en cada emisión
+                // de Room (que ocurre al abrir la app y en cada cambio de tasa).
+                if (!WidgetUpdater.hasAnyWidget(this)) return@onEach
+
                 val official = rates.firstOrNull { rate -> rate.source == RateSource.OFICIAL }
                     ?: return@onEach
                 WidgetUpdater.publish(

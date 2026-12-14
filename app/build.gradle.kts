@@ -57,7 +57,7 @@ android {
 
     defaultConfig {
         applicationId = "com.liebeblack.divtrack"
-        minSdk = 31
+        minSdk = 30
         targetSdk = 37
         versionCode = 483
         versionName = "4.7.13"
@@ -89,9 +89,9 @@ android {
      * cubre ARM 32-bit y `x86_64` los emuladores actuales y Chromebooks. El `x86` de 32
      * bits quedó fuera porque los emuladores modernos y ChromeOS son x86_64.
      *
-     * Con R8 y `shrinkResources` el contenido útil cabe en poco más de 2 MB; separar por
-     * ABI evita arrastrar código nativo ajeno a la arquitectura del dispositivo. Sin el
-     * universal, cada usuario descarga únicamente el binario de su arquitectura.
+     * Con R8 y `shrinkResources` el APK ronda los 3,7 MB; separar por ABI evita arrastrar
+     * código nativo ajeno a la arquitectura del dispositivo. Sin el universal, cada usuario
+     * descarga únicamente el binario de su arquitectura.
      */
     splits {
         abi {
@@ -123,9 +123,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             // Firma por ABI en el propio build; CI verifica cada archivo antes de publicarlo.
-            // Sin secretos, el bloque no se toca y AGP deja el APK sin firmar (build local).
-            if (releaseSigningReady) {
-                signingConfig = signingConfigs.getByName("release")
+            // Un APK sin firmar no se puede instalar: Android lo rechaza como «paquete no
+            // válido». Sin secretos de release se firma con la clave de depuración, igual que
+            // el canal de respaldo de CI; con secretos, con la clave real.
+            signingConfig = if (releaseSigningReady) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             // `proguard-android-optimize.txt` (no el `proguard-android.txt`) activa las
             // optimizaciones de bytecode además de la ofuscación, y AGP 9 ejecuta R8 en

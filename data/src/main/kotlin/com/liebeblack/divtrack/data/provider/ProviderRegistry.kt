@@ -247,7 +247,7 @@ class ProviderRegistry @Inject constructor(
                     // sin aportar razón, y si fallaban todos la UI solo podía decir "no
                     // respondieron" (los KDoc de los cuatro proveedores prometen justo lo
                     // contrario: "el registro lo cuenta como fallo de este proveedor").
-                    if (remoteSet.rates.none { rate -> rate.sourceKey in SourceKeys.all }) {
+                    if (remoteSet.rates.none { rate -> rate.isUsable() }) {
                         markFailure(provider.id)
                         failures += ProviderFailure(
                             providerId = provider.id,
@@ -282,11 +282,11 @@ class ProviderRegistry @Inject constructor(
 
         private fun merge(provider: RateProvider, remoteSet: RemoteRateSet) {
             fetchedAtMillis = maxOf(fetchedAtMillis, remoteSet.fetchedAtMillis)
-            if (remoteSet.rates.isNotEmpty()) markSuccess(provider.id)
+            if (remoteSet.rates.any { rate -> rate.isUsable() }) markSuccess(provider.id)
 
             var contributed = false
             remoteSet.rates.forEach { rate ->
-                if (rate.sourceKey !in SourceKeys.all) return@forEach
+                if (!rate.isUsable()) return@forEach
 
                 val candidate = rate.withTrustedTimestamp(nowMillis)
                 val current = resolved[candidate.sourceKey]
@@ -314,21 +314,42 @@ class ProviderRegistry @Inject constructor(
     private suspend fun probe(provider: RateProvider): ProbeResult {
         return try {
             val remoteSet = provider.fetchLatest()
-            val sources = remoteSet.rates
-                .filter { it.sourceKey in SourceKeys.all }
-                .map { it.sourceKey }
-                .distinct()
-            val lastUpdatedAt = remoteSet.rates.mapNotNull { it.updatedAtMillis }.maxOrNull()
+            // "Sana" exige al menos una tasa que la app sepa usar **y** con una cifra que se
+            // pueda mostrar: un 200 con todo en 0, con un envoltorio de error o con claves
+            // raras es una caída, no un éxito (la misma regla que aplica
+            // `PassAccumulator.record` en el refresco).
+            val usableRates = remoteSet.rates.filter { rate -> rate.isUsable() }
+            val sources = usableRates.map { it.sourceKey }.distinct()
+            if (sources.isEmpty()) {
+                markFailure(provider.id)
+                logger.warn(TAG, "Diagnóstico: ${provider.id} respondió sin cifras utilizables")
+                return ProbeResult(
+                    status = ProviderStatus(
+                        providerId = provider.id,
+                        isOk = false,
+                        sources = emptyList(),
+                        lastUpdatedAtMillis = null,
+                        error = ProviderFailure(
+                            providerId = provider.id,
+                            error = DataError.Parse(
+                                message = "El proveedor respondió sin cifras utilizables",
+                            ),
+                        ),
+                    ),
+                    remoteSet = null,
+                )
+            }
+            val lastUpdatedAt = usableRates.mapNotNull { it.updatedAtMillis }.maxOrNull()
             ProbeResult(
                 status = ProviderStatus(
                     providerId = provider.id,
-                    // "Sana" exige al menos una tasa que la app sepa usar: un 200 con un
-                    // envoltorio de error o con claves raras es una caída, no un éxito (es la
-                    // misma regla que aplica `PassAccumulator.record` en el refresco).
-                    isOk = sources.isNotEmpty(),
+                    isOk = true,
                     sources = sources,
                     lastUpdatedAtMillis = lastUpdatedAt,
                     error = null,
+                    // Se conserva la cifra de cada tasa: Ajustes la muestra y puede avisar
+                    // cuando dos fuentes del mismo tipo no coinciden.
+                    rateValues = usableRates.associate { rate -> rate.sourceKey to rate.value },
                 ),
                 // Se conserva la respuesta entera (no solo las claves) para poder guardarla.
                 remoteSet = remoteSet,
@@ -412,6 +433,15 @@ class ProviderRegistry @Inject constructor(
         }
         return nowMillis - updatedAt > thresholdHours * MILLIS_PER_HOUR
     }
+
+    /**
+     * `true` si la tasa se puede usar: clave que la app conoce y cifra finita mayor que 0.
+     *
+     * Una cifra 0 o `NaN` no es una tasa: mostrarla daría una conversión falsa, y contarla
+     * como respuesta sana dejaba un "OK" sin ninguna cifra en Ajustes.
+     */
+    private fun RemoteRate.isUsable(): Boolean =
+        sourceKey in SourceKeys.all && value.isFinite() && value > 0.0
 
     /** `true` si el candidato es estrictamente más reciente que el ya resuelto. */
     private fun isNewer(candidateMillis: Long?, currentMillis: Long?): Boolean =

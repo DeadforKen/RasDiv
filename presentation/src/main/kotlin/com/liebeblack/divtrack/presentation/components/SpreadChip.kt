@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.liebeblack.divtrack.presentation.R
@@ -36,9 +38,16 @@ fun SpreadChip(
     // chequeo de nulos tiene que hacer smart cast sobre variables, no sobre parámetros.
     val percent = percentText
     val absolute = absoluteText
+    val accessibilityText = if (percent != null && absolute != null) {
+        stringResource(R.string.spread_a11y, percent, absolute)
+    } else {
+        stringResource(R.string.spread_unavailable)
+    }
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = accessibilityText },
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),

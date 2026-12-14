@@ -337,6 +337,53 @@ class ProviderRegistryResilienceTest {
         assertEquals("DolarAPI", paralelo.providerId)
     }
 
+    @Test
+    fun `un proveedor que solo devuelve cifras invalidas cuenta como caido`() = runTest {
+        // 200 con JSON válido pero sin una sola cifra usable: 0 no es una tasa y `NaN`
+        // tampoco. Antes el diagnóstico lo pintaba "OK" y sin ninguna cifra.
+        val sinCifras = FakeRateProvider(
+            id = "DolarAPI",
+            priority = 0,
+            rates = listOf(
+                rate(SourceKeys.OFICIAL, 0.0, updatedAtMillis = HOY_MILLIS),
+                rate(SourceKeys.PARALELO, Double.NaN, updatedAtMillis = HOY_MILLIS),
+                rate("clave-desconocida", 860.18, updatedAtMillis = HOY_MILLIS),
+            ),
+        )
+        val registry = registry(sinCifras)
+
+        val outcome = registry.testAllRates()
+        val status = outcome.diagnostics.statuses.single()
+
+        assertTrue(!status.isOk)
+        assertTrue(status.sources.isEmpty())
+        assertTrue(status.rateValues.isEmpty())
+        assertTrue(status.error != null)
+        assertTrue(outcome.rates.isEmpty())
+    }
+
+    @Test
+    fun `una cifra valida se conserva aunque la otra sea invalida`() = runTest {
+        val mixto = FakeRateProvider(
+            id = "DolarAPI",
+            priority = 0,
+            rates = listOf(
+                rate(SourceKeys.OFICIAL, 860.18, updatedAtMillis = HOY_MILLIS),
+                rate(SourceKeys.PARALELO, 0.0),
+            ),
+        )
+        val registry = registry(mixto)
+
+        val outcome = registry.testAllRates()
+        val status = outcome.diagnostics.statuses.single()
+
+        assertTrue(status.isOk)
+        assertEquals(listOf(SourceKeys.OFICIAL), status.sources)
+        assertEquals(mapOf(SourceKeys.OFICIAL to 860.18), status.rateValues)
+        assertEquals(1, outcome.rates.size)
+        assertEquals(SourceKeys.OFICIAL, outcome.rates.single().rate.sourceKey)
+    }
+
     private fun rate(
         sourceKey: String,
         value: Double,

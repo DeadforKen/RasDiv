@@ -65,7 +65,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
-      `enableOnBackInvokedCallback` solo existe desde API 33 y minSdk es 31: en 31–32 el
+      `enableOnBackInvokedCallback` solo existe desde API 33 y minSdk es 30: en 30–32 el
       sistema lo ignora y la app funciona igual. Se mantiene a propósito (gestos de retroceso
       predictivo en 33+) y se acalla el aviso de Lint, que aquí es un falso positivo de
       compatibilidad, no un defecto.
@@ -134,8 +134,8 @@
           Servicio en primer plano para la notificación persistente de tasas.
 
           `dataSync|specialUse`: el código elige `specialUse` en API 34+ y `dataSync` en
-          31–33 (donde `specialUse` todavía no existe). Declarar los dos es lo que permite
-          compilar el mismo manifiesto para las tres versiones.
+          30–33 (donde `specialUse` todavía no existe). Declarar los dos es lo que permite
+          compilar el mismo manifiesto para todas las versiones soportadas.
         -->
         <service
             android:name=".service.RateNotificationService"

@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import com.liebeblack.divtrack.DivTrackApplication
 
 /**
  * Ciclo de vida común de los widgets de DivTrack.
@@ -32,12 +33,26 @@ abstract class BaseRateWidget : AppWidgetProvider() {
     ) {
         appWidgetIds.forEach { widgetId -> render(context, appWidgetManager, widgetId) }
 
+        // Si el proceso nació por este widget, `onCreate` pudo ver la lista todavía vacía.
+        // Enlazar aquí la observación asegura que la próxima tasa guardada repinte el widget.
+        (context.applicationContext as? DivTrackApplication)?.startWidgetObserverIfNeeded()
+
         // Un widget recién añadido pintaría «Sin datos» hasta que el trabajo periódico de tres
-        // horas encontrara red. Si la caché está vacía, se pide una pasada ya; si tiene datos,
-        // no se toca la red (el repintado es gratis).
-        if (!WidgetDataManager.getInstance(context).read().hasCheckedAt) {
+        // horas encontrara red. Se pide una pasada si la caché está vacía o si ya pasó el
+        // margen de frescura; con un dato reciente, el repintado es gratis y no se toca la red.
+        //
+        // La edad importa desde que `DivTrackApplication` deja de escribir la caché cuando no
+        // hay widgets: al colocar el primero, lo guardado puede ser de hace días.
+        val cached = WidgetDataManager.getInstance(context).read()
+        val cacheAgeMillis = System.currentTimeMillis() - cached.timestamp
+        if (!cached.hasCheckedAt || cacheAgeMillis >= WIDGET_REFRESH_AFTER_MILLIS) {
             RateWidgetWorker.enqueueUpdate(context)
         }
+    }
+
+    private companion object {
+        /** Mismo orden que la ventana de frescura de la app: 15 minutos. */
+        const val WIDGET_REFRESH_AFTER_MILLIS: Long = 15L * 60L * 1000L
     }
 
     override fun onReceive(context: Context, intent: Intent) {

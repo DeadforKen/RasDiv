@@ -2,7 +2,6 @@ package com.liebeblack.divtrack.data.repository
 
 import com.liebeblack.divtrack.core.datastore.UserPreferencesDataSource
 import com.liebeblack.divtrack.data.mapper.toDomain
-import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
 import com.liebeblack.divtrack.domain.model.UserSettings
@@ -55,19 +54,4 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setCustomParallelRate(rate: Double) =
         preferencesDataSource.setCustomParallelRate(rate)
-
-    override suspend fun setBetaAppearanceEnabled(enabled: Boolean) =
-        preferencesDataSource.setBetaAppearanceEnabled(enabled)
-
-    override suspend fun setAppearanceDensity(density: AppearanceDensity) =
-        preferencesDataSource.setAppearanceDensity(density.name)
-
-    override suspend fun setAppearanceTextScalePercent(percent: Int) =
-        preferencesDataSource.setAppearanceTextScalePercent(percent)
-
-    override suspend fun setAppearanceOledBlack(enabled: Boolean) =
-        preferencesDataSource.setAppearanceOledBlack(enabled)
-
-    override suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean) =
-        preferencesDataSource.setAppearanceShowSecondaryDetails(enabled)
 }

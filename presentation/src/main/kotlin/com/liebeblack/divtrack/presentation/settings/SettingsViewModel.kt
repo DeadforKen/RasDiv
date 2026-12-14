@@ -112,8 +112,8 @@ class SettingsViewModel @Inject constructor(
                         is SettingsIntent.SetCustomParallelRate ->
                             updateSettings.setCustomParallelRate(intent.rate)
                     }
-
-                    _effects.emit(SettingsEffect.ShowMessage(UiText.Res(R.string.settings_saved)))
+                    // Sin snackbar de "guardado": el control ya cambió en pantalla y DataStore
+                    // emite el nuevo estado. Avisar en cada interruptor era ruido puro.
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation

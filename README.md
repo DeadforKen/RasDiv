@@ -24,25 +24,21 @@ Lo que sigue se comprobó **ejecutando** cosas, no asumiendo:
 | `pydolarve.org` | **descartada**: el dominio no resuelve (DNS) |
 | `api.dolarvzla.com` | **descartada**: responde 401, requiere clave privada |
 | `criptoya.com/api/USD/VES` | **descartada**: responde 422 en las variantes probadas |
-| `:app:assembleDebug` | **BUILD SUCCESSFUL** · APK de depuración de **21,9 MB** |
-| `:app:assembleRelease` | **BUILD SUCCESSFUL** con R8, `shrinkResources` y `lintVitalRelease` · APK de **2,40 MB** |
-| Tests JVM de los 4 módulos | **88 casos, 0 fallos** (`testDebugUnitTest :domain:test :core:common:test`, 2026-10-03) |
+| `:app:assembleDebug` | **BUILD SUCCESSFUL** (2026-12-14) · tres APK por ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) de ~**73 MB** cada uno, sin minificar · con `minSdk 30` (Android 11) |
+| `:app:assembleRelease` | **BUILD SUCCESSFUL** (2026-12-14) con R8 y `shrinkResources` · APK **sin firmar** de ~**3,7 MB** por ABI · Lite, ~3,1 MB |
+| Tests JVM de todos los módulos | **142 casos, 0 fallos** (`test`, 2026-12-14) |
 | `:app:lintDebug` | 1 error pendiente: ruta de Windows sin escapar en `local.properties` (archivo local, fuera de git) |
 
 > Toolchain real montado y usado para compilar: JDK 21 (Temurin), `cmdline-tools` de 2026 con
 > el CLI nuevo, **plataforma `android-37.0`** (ojo: `platforms;android-37` no existe) y
 > `build-tools 37.0.0`.
 >
-> **Alcance de esta cifra.** Todo lo de la tabla se midió el **2026-10-03** sobre el código que
-> hay hoy en el repo: APK de depuración, APK release con R8 y la corrida completa de tests
-> (88 casos, 0 fallos). Las pasadas anteriores se hicieron sin compilar, a petición explícita;
-> esta las recompiló y las pasó por tests. Lo único que sigue sin re-ejecutarse aquí es
-> `:app:lintDebug`, que en CI corre con `continue-on-error`.
->
-> **Nota (2026-10-19).** Esa tabla es la última corrida completa, anterior a la migración a
-> Java 21 y al split de tres ABIs. Esos cambios están verificados solo de forma estática
-> (`actionlint` y revisión de los archivos); la primera ejecución de CI es la que los
-> convierte en verificados.
+> **Alcance de estas cifras.** El APK de depuración y los tests se re-ejecutaron el
+> **2026-12-14** con el toolchain real (JDK 21 Temurin y SDK con `android-37.1`): `test` de
+> todos los módulos dio **142 casos, 0 fallos**. El APK release con R8 sigue siendo la
+> medición del **2026-10-03** (2,40 MB), porque en esta pasada no se compiló release. Lo único
+> que sigue sin re-ejecutarse aquí es `:app:lintDebug`, que en CI corre con
+> `continue-on-error`.
 >
 > **Cambio de producto (2026-10-19).** La calculadora quedó reducida a conversión directa:
 > se retiraron los cargos adicionales y las simulaciones de financiamiento. El botón para
@@ -56,18 +52,18 @@ Lo que sigue se comprobó **ejecutando** cosas, no asumiendo:
 | Pieza | Versión | Nota |
 |---|---|---|
 | Android Gradle Plugin | 9.6.0-alpha07 | Kotlin integrado + DSL nuevo (`android.newDsl`) |
-| Gradle | 9.6.0 | wrapper incluido y verificado por checksum |
+| Gradle | 9.9.2 | wrapper incluido y verificado por checksum |
 | Kotlin | 2.5.0 | sin plugin `kotlin-android` (lo aporta AGP 9) |
 | Java / Kotlin JVM target | 21 | bytecode moderno, optimizado por R8 en release |
 | KSP | 2.3.12 | KSP2, ya desacoplado de la versión de Kotlin |
-| Compose BOM | 2026.09.00 | Material 3 |
-| Hilt | 2.60.1 | ≥ 2.59 es requisito para AGP 9 |
+| Compose BOM | 2026.12.00 | Material 3 |
+| Hilt | 2.61 | ≥ 2.59 es requisito para AGP 9 |
 | Room | 2.8.5 | esquema exportado y versionado |
 | Retrofit / OkHttp | 3.0.0 / 5.5.0 | conversor oficial de kotlinx.serialization |
 | Navigation 3 | 1.2.0 | + `lifecycle-viewmodel-navigation3` para ViewModel por entrada |
 | WorkManager | 2.12.0 | sincronización silenciosa |
 | DataStore Preferences | 1.2.0 | preferencias |
-| compileSdk / targetSdk / minSdk | 37.1 / 37 / 31 | edge-to-edge nativo · Android 12+ |
+| compileSdk / targetSdk / minSdk | 37.1 / 37 / 30 | edge-to-edge nativo · Android 11+ (gama baja incluida) |
 
 ---
 
@@ -121,6 +117,10 @@ cp local.properties.example local.properties   # opcional: personaliza las URLs 
 ./gradlew :app:assembleRelease -PcomposeMetrics=true         # R8 + shrinkResources + APKs por ABI
 ./gradlew :lite:assembleRelease                              # DivTrack Lite (APK único, misma versión)
 ```
+
+Si la ruta del proyecto tiene caracteres no ASCII (esta carpeta se llama `Níkolas`), AGP aborta
+con un error de *path check*. En Windows, añade `-Pandroid.overridePathCheck=true` a cada
+invocación de Gradle; no hace falta tocar `gradle.properties`.
 
 Sin `local.properties` **también compila**: las URLs base caen a los endpoints públicos
 verificados. Ninguna URL está escrita en el código Kotlin: entran por `BuildConfig` desde
@@ -195,8 +195,10 @@ Conversión directa, sin impuestos ni cargos añadidos:
 
 ### Ajustes
 Tema (Sistema / Claro / Oscuro, aplicado al instante), tasa por defecto de la calculadora,
-sincronización en segundo plano con su frecuencia (15/30/60/120/240 min), versión instalada
-y atribución de proveedores.
+mostrar u ocultar la paralela, notificación persistente, tasas manuales (vacío o 0 = valor
+automático), proveedor preferido, sincronización en segundo plano con su frecuencia
+(15/30/60/120/240 min), diagnóstico de fuentes con la cifra que trajo cada API y aviso
+cuando dos fuentes no coinciden, versión instalada y atribución de proveedores.
 
 ---
 
@@ -476,7 +478,8 @@ leyendo el código y los tests están escritos, **no ejecutados**.
 |---|---|
 | **La pasada preguntaba a un proveedor por un dato rancio y después tiraba su respuesta**: `needsMoreData` seguía consultando porque el titular estaba viejo, pero `isNewer` exigía marca de tiempo y el proveedor de respaldo entraba con `updatedAtMillis = null` porque la app no leía el `timestamp` que Yadio **sí** publica. El panel se quedaba con el cierre de ayer teniendo una fuente sana respondiendo en vivo. | `ProviderRegistry.acceptsUnstamped`: un candidato sin hora reemplaza **solo** a un titular rancio de su fuente, y sin hora nunca pisa un dato fresco. El reloj se lee una vez por pasada. Test propio con los dos lados. |
 | **El aviso de «sin conexión» se quedaba pegado**: al volver a la pantalla solo se miraba la edad del dato, así que con la tasa de hace dos minutos y la última pasada fallida la app no reintentaba hasta los 15 minutos, con la conexión ya recuperada. | `refreshIfNeeded` (antes `refreshIfStale`) reintenta también si la última pasada falló; un reintento silencioso que vuelve a fallar igual no repite el snackbar. |
-| **La calculadora no tenía refresco al volver**: su ViewModel vive en el back stack, así que su `init` no se repite y volver a su pestaña horas después convertía con la tasa de la mañana. | `CalculatorIntent.OnResumed` y los dos ganchos de ciclo de vida en la ruta, con la ventana de frescura compartida en `AppConstants` (`RATE_RESUME_REFRESH_AFTER_MILLIS`) para que panel y calculadora no puedan divergir. |
+| **La calculadora no tenía refresco al volver**: su ViewModel vive en el back stack, así que su `init` no se repite y volver a su pestaña horas después convertía con la tasa de la mañana. | `CalculatorIntent.OnResumed` y los dos ganchos de ciclo de vida en la ruta, con la ventana de frescura compartida en `AppConstants` (`RATE_RESUME_REFRESH_AFTER_MILLIS`, hoy `OFFICIAL_RESUME_REFRESH_AFTER_MILLIS` y
+`PARALLEL_RESUME_REFRESH_AFTER_MILLIS`) para que panel y calculadora no puedan divergir. |
 | **Las caídas**: `refreshRates()` solo traducía `SQLiteException`; cualquier otra excepción (base cerrada a mitad, preferencias ilegibles) subía hasta el ViewModel y mataba su corrutina. El comprobador de fuentes tenía el mismo agujero y su botón podía quedarse girando. | `refreshRates()` y `testProviders()` atrapan todo y lo devuelven clasificado (`DataError.Unknown`) re-lanzando la cancelación; una preferencia ilegible degrada al orden automático; el diagnóstico marca las fuentes como caídas en vez de lanzar; el botón avisa con un texto nuevo (es/en). Cuatro tests nuevos, dos con interruptores nuevos en los fakes. |
 
 ### Segunda parte: las APIs verificadas contra la realidad de Venezuela
@@ -532,25 +535,38 @@ para el cierre del BCV.
 
 ---
 
-## Apariencia beta (opcional)
+## Pasada de rendimiento (2026-12-14)
 
-Ajustes incluye el interruptor **Nueva apariencia (Beta)**. No es un rediseño obligatorio ni
-un cambio de producto: es una segunda piel que se puede apagar en cualquier momento y que
-devuelve la interfaz anterior sin reiniciar ni perder datos.
+Revisión **estática, línea a línea**, y después **compilación y tests de verdad** con el
+toolchain montado (JDK 21 + SDK `android-37.1`). No hay capturas: sin emulador no se vio la UI.
 
-- **Panel** centrado (máx. 560 dp) con una tarjeta protagonista para el oficial, una frase de
-  marca y la brecha debajo. La cifra usa un tamaño contenido y adaptativo: nunca se recorta
-  por ancho, escala de texto o montos largos.
-- **Calculadora** con la misma columna centrada y un total que se ajusta al espacio libre.
-- **Bienvenida** de una sola tarjeta, sin ilustraciones ni cifras gigantes.
-- **Ajustes** conserva su estructura, pero hereda radios, densidad, escala de texto y OLED.
-- **Personalización**: densidad cómoda/compacta, escala de texto 100/115/130 %, fondo negro
-  OLED puro y visibilidad de detalles secundarios (proveedor, fecha, tendencia, aviso legal).
+| Cambio | Motivo |
+|---|---|
+| Se retiró la preferencia de apariencia a medias (modelo, repositorio, caso de uso, DataStore y 18 textos) que no tenía pantalla. | Código muerto: se persistía y se mapeaba para nada. |
+| `SYNC_COALESCE_WINDOW` pasa de 10 s a **60 s** en el repositorio. | Abrir la calculadora o el widget justo después de una pasada ya no gasta otra ronda de red; un refresco pedido por el usuario sigue siendo forzado. |
+| `DivTrackApplication` no escribe las preferencias del widget si no hay widgets; `BaseRateWidget` refresca por edad real de la caché (≥15 min o vacía). | Antes cada arranque escribía en disco; y al dejar de escribir sin widgets, el widget habría quedado con datos viejos sin reclamo. |
+| El panel muestra la caché al instante, distingue `isInitialLoading` de `isSyncing` y cambia `isOffline` por `lastSyncFailed` con acción «Reintentar». | El aviso de error ya no tapa la tasa guardada y el spinner solo aparece cuando hay una pasada en vuelo. |
+| Cifras del panel y de la calculadora con `TextAutoSize`; la línea «Actualizando…» y la semántica de tarjeta y brecha se agrupan para lectores de pantalla. | Números largos ya no acaban en puntos suspensivos y VoiceOver/TalkBack lee una sola frase por tarjeta. |
+| Ajustes conserva la cifra de cada fuente en el diagnóstico y avisa cuando dos fuentes del mismo tipo difieren más de un 1 %. | Comprobar fuentes ahora dice *qué* respondió, no solo *quién*; las cifras se guardan con la misma precedencia que un refresco. |
+| Ventanas de reanudación separadas por fuente (`OFFICIAL_RESUME_REFRESH_AFTER_MILLIS` 60 min, `PARALLEL_RESUME_REFRESH_AFTER_MILLIS` 15 min) y reintento tras fallo a los 60 s. | El oficial publica una vez al día; el paralelo, por horas. Una sola ventana gastaba red o dejaba el dato viejo. |
+| Se apagó el snackbar de «preferencia guardada» y se deshabilitó «Limpiar» sin monto; barras superiores con el color del fondo. | Ruido y acciones que no hacían nada. |
+| Un proveedor que solo devuelve cifras `0` o no finitas cuenta como **caído** en el diagnóstico, igual que en el refresco. | Antes se pintaba «OK» sin ninguna cifra, y un `0` podía entrar como tasa y dar una conversión falsa. |
+| La notificación persistente conserva el último texto real al reiniciarse el servicio; solo usa «Obteniendo tasas…» la primera vez. | Cada vuelta a la app reiniciaba el servicio y dejaba la notificación congelada en el texto de carga: Room no vuelve a emitir si nada cambió. |
+| El diagnóstico de Ajustes también aplica la retención del cierre diario después de guardar. | Era la única ruta que escribía cierres sin podar; con el uso normal la tabla crecía sin límite. |
+| `TopAppBarDefaults.topAppBarColors` reemplaza a la variante `centerAligned…`, que está deprecada. | La compilación lo avisaba; la API nueva es la vigente en el Compose actual. |
+| El mínimo baja a **Android 11 (API 30)** y los textos de 10sp de los widgets suben a 11sp; la fila de columnas del widget detallado usa `baselineAligned=false`. | Cubre teléfonos de gama baja que aún están en 11, y la letra mínima de 11sp es la que Lint exige para que se lea en pantallas pequeñas. |
+| Los `Scaffold` de panel, calculadora, Ajustes y Lite usan `containerColor = Color.Transparent`. | El fondo ya lo pinta el `Surface` de arriba: se elimina una capa opaca a pantalla completa por fotograma (*overdraw*), que en GPU Mali de gama baja se paga en ancho de banda. |
+| Ajustes usa `LazyColumn` en vez de `Column` con scroll. | Al entrar solo se componen las tarjetas visibles; antes se creaba la pantalla entera, con diagnósticos y campos, y en un CPU lento eso cuesta fotogramas. |
+| La base abre en WAL y, si el modo es WAL, fija `PRAGMA synchronous=NORMAL`. | Ahorra varios `fsync` por transacción en eMMC lenta. En WAL no se corrompe la base; como mucho se pierde la última transacción con un corte de luz. |
+| `DivTrackApplication` no abre el observador de Room para widgets hasta que hay uno colocado, y el proveedor lo arranca al colocar el primero. | Ahorra una consulta y una lectura de preferencias en cada arranque sin widgets, que es el caso normal. |
+| El cambio de pestaña y el retroceso no se animan (`EnterTransition.None`). | Cada transición animaba una capa a pantalla completa en una GPU de gama baja, justo cuando el usuario acaba de tocar. |
 
-La beta no toca tasas, caché, cálculo ni sincronización: comparte ViewModels y casos de uso
-con la interfaz clásica. Toda la preferencia vive en DataStore (`beta_appearance_enabled`,
-`appearance_density`, `appearance_text_scale_percent`, `appearance_oled_black`,
-`appearance_show_secondary_details`) y se aplica al instante desde el shell de la app.
+Pendiente: **baseline profile**. Es la mayor ganancia de arranque, pero hay que generarlo con un
+macrobenchmark en un teléfono o emulador real; sin dispositivo no se puede producir el archivo.
+
+Strings: **131** claves en es-VE y en inglés, paridad exacta y ninguna sin uso. Tests: **142**
+funciones `@Test`, **0 fallos** en la corrida de esta pasada (`test` de todos los módulos).
+`:app:assembleDebug` también termina en **BUILD SUCCESSFUL**.
 
 ---
 

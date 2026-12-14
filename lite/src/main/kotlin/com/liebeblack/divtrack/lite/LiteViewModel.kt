@@ -228,8 +228,10 @@ class LiteViewModel @Inject constructor(
         val now = timeProvider.nowMillis()
         val rate = officialRate.value
         val newestCheck = maxOf(lastAttemptMillis, rate?.fetchedAtMillis ?: 0L)
-        val isOld = now - newestCheck >= AppConstants.RATE_RESUME_REFRESH_AFTER_MILLIS
-        if (isOld || lastAttemptFailed || rate == null) refresh()
+        val isOld = now - newestCheck >= AppConstants.OFFICIAL_RESUME_REFRESH_AFTER_MILLIS
+        val retryDue = lastAttemptFailed &&
+            now - lastAttemptMillis >= AppConstants.AUTO_RETRY_AFTER_FAILURE_MILLIS
+        if (isOld || retryDue || rate == null) refresh()
     }
 
     private fun buildState(

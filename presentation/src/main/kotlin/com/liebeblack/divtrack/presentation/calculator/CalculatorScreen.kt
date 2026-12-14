@@ -3,7 +3,6 @@ package com.liebeblack.divtrack.presentation.calculator
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,12 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -151,9 +152,15 @@ fun CalculatorScreen(
 
     Scaffold(
         modifier = modifier,
+        // Mismo motivo que el panel: el fondo lo pinta `DivTrackApp` y una capa opaca de
+        // más a pantalla completa cuesta ancho de banda de relleno en GPUs de gama baja.
+        containerColor = Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(text = stringResource(R.string.calculator_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 actions = {
                     // Misma mecánica que el dashboard: refresco manual visible y bloqueado
                     // mientras vuela la pasada, para que no se encolen peticiones a ciegas.
@@ -173,7 +180,12 @@ fun CalculatorScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { onIntent(CalculatorIntent.ClearAmount) }) {
+                    // Limpiar sin monto no hace nada: deshabilitado, el icono no promete una
+                    // acción que no existe.
+                    IconButton(
+                        onClick = { onIntent(CalculatorIntent.ClearAmount) },
+                        enabled = state.inputText.isNotEmpty(),
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Clear,
                             contentDescription = stringResource(R.string.action_clear),
@@ -371,45 +383,26 @@ private fun ResultRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val fontScale = LocalDensity.current.fontScale
-            val resultFontSize = remember(maxWidth, value, fontScale, emphasize) {
-                val baseFontSize = if (emphasize) {
-                    when {
-                        maxWidth < 280.dp -> 24f
-                        maxWidth < 360.dp -> 26f
-                        else -> 28f
-                    }
-                } else {
-                    when {
-                        maxWidth < 280.dp -> 18f
-                        maxWidth < 360.dp -> 20f
-                        else -> 22f
-                    }
-                }
-                val widthLimitedFontSize = if (value.isNotEmpty()) {
-                    maxWidth.value * 0.92f / (value.length * 0.52f * fontScale)
-                } else {
-                    baseFontSize
-                }
-                minOf(baseFontSize, widthLimitedFontSize)
-                    .coerceAtLeast(16f)
-            }
-
-            Text(
-                text = value,
-                modifier = Modifier.fillMaxWidth(),
-                style = baseStyle.copy(
-                    fontSize = resultFontSize.sp,
-                    lineHeight = (resultFontSize * 1.15f).sp,
-                    fontWeight = if (emphasize) FontWeight.ExtraBold else baseStyle.fontWeight,
-                    letterSpacing = if (emphasize) (-0.8).sp else baseStyle.letterSpacing,
-                ),
-                color = valueColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        // `TextAutoSize` baja la cifra hasta que cabe en una línea. El cálculo manual
+        // anterior topaba en 16 sp y, con un monto largo o texto al 200 %, terminaba en
+        // puntos suspensivos. El mínimo de 14 sp deja margen sin volver ilegible el número.
+        Text(
+            text = value,
+            modifier = Modifier.fillMaxWidth(),
+            style = baseStyle.copy(
+                lineHeight = TextUnit.Unspecified,
+                fontWeight = if (emphasize) FontWeight.ExtraBold else baseStyle.fontWeight,
+                letterSpacing = if (emphasize) (-0.8).sp else baseStyle.letterSpacing,
+            ),
+            color = valueColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 14.sp,
+                maxFontSize = if (emphasize) 28.sp else 22.sp,
+                stepSize = 0.5.sp,
+            ),
+        )
     }
 }

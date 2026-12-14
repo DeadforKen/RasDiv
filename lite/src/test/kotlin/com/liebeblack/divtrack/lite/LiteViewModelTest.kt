@@ -4,7 +4,6 @@ import com.liebeblack.divtrack.core.common.error.DataError
 import com.liebeblack.divtrack.core.common.result.Result
 import com.liebeblack.divtrack.core.common.time.TimeProvider
 import com.liebeblack.divtrack.core.common.utils.AppConstants
-import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.ConversionDirection
 import com.liebeblack.divtrack.domain.model.ExchangeRate
 import com.liebeblack.divtrack.domain.model.ProviderDiagnostics
@@ -177,7 +176,7 @@ class LiteViewModelTest {
         advanceUntilIdle()
         assertEquals(1, rateRepository.refreshCalls)
 
-        timeProvider.nowMillis += AppConstants.RATE_RESUME_REFRESH_AFTER_MILLIS
+        timeProvider.nowMillis += AppConstants.OFFICIAL_RESUME_REFRESH_AFTER_MILLIS
         viewModel.onResumed()
         advanceUntilIdle()
         assertEquals(2, rateRepository.refreshCalls)
@@ -267,11 +266,6 @@ private class FakeLiteSettingsRepository : SettingsRepository {
     override suspend fun setHideUnofficialRate(enabled: Boolean) {}
     override suspend fun setCustomOfficialRate(rate: Double) {}
     override suspend fun setCustomParallelRate(rate: Double) {}
-    override suspend fun setBetaAppearanceEnabled(enabled: Boolean) {}
-    override suspend fun setAppearanceDensity(density: AppearanceDensity) {}
-    override suspend fun setAppearanceTextScalePercent(percent: Int) {}
-    override suspend fun setAppearanceOledBlack(enabled: Boolean) {}
-    override suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean) {}
 }
 
 private class FakeLiteSyncScheduler : SyncScheduler {

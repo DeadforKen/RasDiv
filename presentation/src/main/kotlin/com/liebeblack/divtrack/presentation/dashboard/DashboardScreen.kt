@@ -22,6 +22,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -29,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -96,6 +99,9 @@ fun DashboardScreen(
 ) {
     val colors = DivTrackThemeTokens.colors
     val context = LocalContext.current
+    // Solo la primera carga (sin nada guardado) enseña placeholders. Con datos en Room, el
+    // panel los pinta ya y la red se resuelve por detrás.
+    val isInitialLoading = state.isInitialLoading
     val officialRate = remember(state.rates) {
         state.rates.firstOrNull { it.source == RateSource.OFICIAL }
     }
@@ -111,9 +117,16 @@ fun DashboardScreen(
 
     Scaffold(
         modifier = modifier,
+        // El fondo ya lo pinta el `Surface` de `DivTrackApp`; repetirlo aquí era una capa
+        // opaca a pantalla completa por fotograma (overdraw), y en una GPU Mali de gama
+        // baja eso se paga. Transparente se ve igual y se dibuja una vez.
+        containerColor = Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(text = stringResource(R.string.dashboard_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 actions = {
                     IconButton(
                         onClick = onRefresh,
@@ -153,7 +166,7 @@ fun DashboardScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                if (state.isLoading) {
+                if (isInitialLoading) {
                     item(key = "loading") {
                         Text(
                             text = stringResource(R.string.loading_rates),
@@ -166,7 +179,7 @@ fun DashboardScreen(
                 }
 
                 // Sin datos no hay cifra que enseñar: el error ocupa el lugar de la tarjeta.
-                if (!state.isLoading && officialRate == null && !state.hasData) {
+                if (!isInitialLoading && officialRate == null && !state.hasData) {
                     item(key = "error") {
                         ErrorState(
                             message = errorMessage
@@ -197,7 +210,7 @@ fun DashboardScreen(
                         trend = officialRate?.trend ?: TrendDirection.FLAT,
                         deltaText = officialRate?.deltaText,
                         providerText = when {
-                            state.isLoading -> stringResource(R.string.rate_loading_provider)
+                            isInitialLoading -> stringResource(R.string.rate_loading_provider)
                             officialRate == null -> stringResource(R.string.rate_unavailable)
                             else -> stringResource(R.string.rate_provider, officialRate.providerText)
                         },
@@ -210,11 +223,12 @@ fun DashboardScreen(
                         isStale = officialRate?.isStale == true,
                         accentColor = colors.officialAccent,
                         isHero = true,
-                        isLoading = state.isLoading,
+                        isLoading = isInitialLoading,
+                        isSyncing = state.isSyncing && state.hasData,
                     )
                 }
 
-                if (!state.isLoading && state.showParallelRate) {
+                if (!isInitialLoading && state.showParallelRate) {
                     parallelRate?.let { rate ->
                         item(key = rate.source.key) {
                             RateCard(
@@ -234,13 +248,14 @@ fun DashboardScreen(
                                 },
                                 isStale = rate.isStale,
                                 accentColor = colors.parallelAccent,
+                                isSyncing = state.isSyncing && state.hasData,
                             )
                         }
                     }
                 }
 
                 if (
-                    !state.isLoading &&
+                    !isInitialLoading &&
                     state.showParallelRate &&
                     officialRate != null &&
                     parallelRate != null
@@ -257,29 +272,35 @@ fun DashboardScreen(
                 // caché recreada, la falta de conexión, el dato rancio y la paralela que aún no
                 // tiene filas guardadas. Antes iban primero y empujaban la tasa fuera de la
                 // primera pantalla de un teléfono pequeño.
-                if (!state.isLoading && state.cacheRebuilt) {
+                if (!isInitialLoading && state.cacheRebuilt) {
                     item(key = "cache-rebuilt") {
                         DashboardNotice(message = stringResource(R.string.msg_cache_rebuilt))
                     }
                 }
 
-                if (!state.isLoading && state.isOffline && state.hasData) {
+                if (!isInitialLoading && state.lastSyncFailed && state.hasData) {
                     item(key = "offline") {
                         DashboardNotice(
                             message = errorMessage
                                 ?: stringResource(R.string.msg_offline_showing_cache),
+                            actionLabel = stringResource(R.string.action_retry),
+                            onAction = onRetry,
                         )
                     }
                 }
 
-                if (!state.isLoading && state.hasStaleData) {
+                if (!isInitialLoading && state.hasStaleData) {
                     item(key = "stale") {
-                        DashboardNotice(message = stringResource(R.string.msg_stale_data))
+                        DashboardNotice(
+                            message = stringResource(R.string.msg_stale_data),
+                            actionLabel = stringResource(R.string.action_retry),
+                            onAction = onRetry,
+                        )
                     }
                 }
 
                 if (
-                    !state.isLoading &&
+                    !isInitialLoading &&
                     state.hasData &&
                     state.showParallelRate &&
                     parallelRate == null
@@ -289,7 +310,7 @@ fun DashboardScreen(
                     }
                 }
 
-                if (!state.isLoading && state.hasData) {
+                if (!isInitialLoading && state.hasData) {
                     item(key = "legal") {
                         Text(
                             text = stringResource(R.string.dashboard_disclaimer),
@@ -316,7 +337,12 @@ fun DashboardScreen(
  * diferencia del snackbar, que se va solo.
  */
 @Composable
-private fun DashboardNotice(message: String, modifier: Modifier = Modifier) {
+private fun DashboardNotice(
+    message: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -343,6 +369,13 @@ private fun DashboardNotice(message: String, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            // Un aviso sin salida deja al usuario atascado: si el fallo es de red, el botón
+            // vuelve a intentarlo desde el propio aviso.
+            if (actionLabel != null && onAction != null) {
+                TextButton(onClick = onAction) {
+                    Text(text = actionLabel)
+                }
+            }
         }
     }
 }

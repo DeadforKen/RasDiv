@@ -133,9 +133,9 @@ class RateRepositoryImpl @Inject constructor(
     private fun customRatePreferences(): Flow<UserPreferences> =
         preferencesDataSource.preferences
             // Al flujo de tasas solo le importan las dos tasas manuales: sin esta proyección,
-            // cambiar el tema o la densidad re-emitía el `UserPreferences` completo y
-            // reconstruía la lista entera en el panel, la calculadora, el widget y la
-            // notificación a la vez, sin que hubiera cambiado ninguna tasa.
+            // cambiar el tema o el intervalo de sincronización re-emitía el `UserPreferences`
+            // completo y reconstruía la lista entera en el panel, la calculadora, el widget y
+            // la notificación a la vez, sin que hubiera cambiado ninguna tasa.
             .map { preferences -> preferences.withCustomRatesOnly() }
             .distinctUntilChanged()
             .catch { throwable ->
@@ -251,7 +251,7 @@ class RateRepositoryImpl @Inject constructor(
         val epochDay = timeProvider.today().toEpochDay()
         val checkedAtMillis = timeProvider.nowMillis()
         val trend = readTrendContext(epochDay)
-                    val entities = rates.mapNotNull { resolved ->
+        val entities = rates.mapNotNull { resolved ->
             val source = RateSource.fromKey(resolved.rate.sourceKey) ?: return@mapNotNull null
             keepNewest(
                 candidate = resolved.rate.toEntity(
@@ -272,6 +272,10 @@ class RateRepositoryImpl @Inject constructor(
             // Hay datos nuevos en Room: el aviso de reconstrucción deja de ser cierto también
             // cuando la primera escritura llega por el diagnóstico (caché vacía, sin sync).
             databaseRebuildTracker.markRecovered()
+            // Esta ruta también escribe cierres diarios, así que también aplica la retención:
+            // si solo podara el refresco, comprobar fuentes durante semanas haría crecer la
+            // tabla sin límite, justo lo que el KDoc de `performRatesRefresh` promete evitar.
+            pruneOldDailyCloses()
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (exception: Exception) {
@@ -624,10 +628,11 @@ class RateRepositoryImpl @Inject constructor(
         const val SYNC_TOTAL_TIMEOUT_MILLIS: Long = 15L * 1_000L
 
         /**
-         * Ventana en la que una segunda pantalla reutiliza la pasada que acaba de terminar en
-         * vez de repetirla. Diez segundos cubren el arranque (panel y calculadora abriéndose
-         * juntos) y son demasiado pocos para que un refresco manual se coma un dato viejo.
+         * Ventana en la que otra pantalla o el worker del widget reutilizan la pasada que
+         * acaba de terminar en vez de repetirla. Sesenta segundos cubren el arranque (panel,
+         * calculadora y widget abriéndose juntos) y siguen siendo demasiado pocos para que un
+         * refresco manual se coma un dato viejo. El refresco manual (`force`) nunca entra aquí.
          */
-        const val SYNC_COALESCE_WINDOW_MILLIS: Long = 10_000L
+        const val SYNC_COALESCE_WINDOW_MILLIS: Long = 60_000L
     }
 }

@@ -39,12 +39,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -65,6 +67,17 @@ import com.liebeblack.divtrack.domain.model.ConversionDirection
 
 private const val CLIPBOARD_LABEL = "DivTrack Lite"
 private const val TABULAR_FIGURES = "tnum"
+
+/** Escala local: Lite no depende de `:presentation`, así que sus espacios viven aquí. */
+private object LiteSpacing {
+    val xs = 4.dp
+    val sm = 6.dp
+    val md = 8.dp
+    val lg = 12.dp
+    val xl = 16.dp
+    val xxl = 20.dp
+    val xxxl = 24.dp
+}
 
 /**
  * DivTrack Lite: una pantalla con la tasa oficial y la calculadora.
@@ -123,10 +136,15 @@ internal fun LiteScreen(
     onCopyBreakdown: () -> Unit,
 ) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        // Lite ya pinta el fondo en su `Surface`; repetirlo aquí añade una capa opaca por
+        // fotograma, y este APK apunta justo a teléfonos lentos.
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -166,10 +184,10 @@ internal fun LiteScreen(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + 24.dp,
+                    start = LiteSpacing.xxl,
+                    end = LiteSpacing.xxl,
+                    top = padding.calculateTopPadding() + LiteSpacing.md,
+                    bottom = padding.calculateBottomPadding() + LiteSpacing.xxxl,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -177,7 +195,7 @@ internal fun LiteScreen(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(LiteSpacing.xl),
             ) {
                 OfficialRateCard(
                     state = state,
@@ -218,10 +236,10 @@ private fun OfficialRateCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    .fillMaxWidth()
+                    .padding(LiteSpacing.xxl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(LiteSpacing.sm),
         ) {
             Text(
                 text = stringResource(R.string.lite_official_label),
@@ -232,7 +250,7 @@ private fun OfficialRateCard(
             if (state.isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier
-                        .padding(vertical = 8.dp)
+                        .padding(vertical = LiteSpacing.md)
                         .size(28.dp),
                     strokeWidth = 3.dp,
                 )
@@ -317,7 +335,7 @@ private fun OfficialRateCard(
                     onClick = onRetry,
                     enabled = !state.isRefreshing,
                     modifier = Modifier
-                        .padding(top = 6.dp)
+                        .padding(top = LiteSpacing.sm)
                         .heightIn(min = 48.dp),
                 ) {
                     Text(
@@ -356,9 +374,9 @@ private fun CalculatorCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    .fillMaxWidth()
+                    .padding(LiteSpacing.xxl),
+                verticalArrangement = Arrangement.spacedBy(LiteSpacing.lg),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -377,7 +395,10 @@ private fun CalculatorCard(
                 ) {
                     Text(
                         text = directionLabel,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(
+                            horizontal = LiteSpacing.md,
+                            vertical = LiteSpacing.xs,
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -438,10 +459,13 @@ private fun CalculatorCard(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
                 shape = MaterialTheme.shapes.large,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(
+                    horizontal = LiteSpacing.xl,
+                    vertical = LiteSpacing.lg,
+                ),
             ) {
                 Text(
-                    text = "${stringResource(R.string.action_swap_direction)} ($directionLabel)",
+                    text = stringResource(R.string.action_swap_direction),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -459,8 +483,8 @@ private fun CalculatorCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(LiteSpacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(LiteSpacing.lg),
                 ) {
                     ResultRow(
                         label = stringResource(R.string.result_mirror_bs),
@@ -477,7 +501,7 @@ private fun CalculatorCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(LiteSpacing.lg),
             ) {
                 OutlinedButton(
                     onClick = onClearAmount,

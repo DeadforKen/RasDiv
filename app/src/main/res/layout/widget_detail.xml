@@ -60,6 +60,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
+        android:baselineAligned="false"
         android:orientation="horizontal">
 
         <LinearLayout
@@ -72,7 +73,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/widget_detail_official"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textColor="@color/widget_detail_text_secondary"
                 android:maxLines="1"
                 android:ellipsize="end"
@@ -105,7 +106,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/widget_detail_parallel"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textColor="@color/widget_detail_text_secondary"
                 android:maxLines="1"
                 android:ellipsize="end"
@@ -139,7 +140,7 @@
         android:paddingTop="3dp"
         android:paddingBottom="3dp"
         android:text="@string/widget_detail_spread_placeholder"
-        android:textSize="10sp"
+        android:textSize="11sp"
         android:textStyle="bold"
         android:textColor="@color/widget_chip_text"
         android:maxLines="1"
@@ -154,7 +155,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="@string/widget_loading"
-        android:textSize="10sp"
+        android:textSize="11sp"
         android:textColor="@color/widget_detail_text_secondary"
         android:maxLines="1"
         android:ellipsize="end"

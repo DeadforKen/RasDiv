@@ -2,6 +2,8 @@ package com.liebeblack.divtrack.core.database.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.liebeblack.divtrack.core.database.DatabaseRebuildTracker
 import com.liebeblack.divtrack.core.database.DivTrackDatabase
 import com.liebeblack.divtrack.core.database.RebuildingOpenHelperFactory
@@ -36,6 +38,24 @@ object DatabaseModule {
             DivTrackDatabase.NAME,
         )
             .openHelperFactory(RebuildingOpenHelperFactory(context, tracker))
+            // WAL explícito: es el modo normal de Room, pero en un móvil de gama baja con poca
+            // RAM Room puede elegir el diario de rollback. Con WAL, `synchronous=NORMAL` es
+            // seguro y ahorra varios `fsync` por transacción en almacenamiento lento.
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addCallback(
+                object : RoomDatabase.Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        // Se comprueba el modo antes de tocarlo: con rollback, NORMAL puede
+                        // corromper la base si se corta la luz a mitad de escritura.
+                        val journal = db.query("PRAGMA journal_mode").use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                        if (journal.equals("wal", ignoreCase = true)) {
+                            db.execSQL("PRAGMA synchronous=NORMAL")
+                        }
+                    }
+                },
+            )
             .build()
 }
 

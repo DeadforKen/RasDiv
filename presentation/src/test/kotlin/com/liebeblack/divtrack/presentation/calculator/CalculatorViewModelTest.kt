@@ -2,6 +2,7 @@ package com.liebeblack.divtrack.presentation.calculator
 
 import com.liebeblack.divtrack.core.common.error.DataError
 import com.liebeblack.divtrack.core.common.result.Result
+import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.core.common.utils.CurrencyFormatters
 import com.liebeblack.divtrack.domain.model.ExchangeRate
 import com.liebeblack.divtrack.domain.model.RateSource
@@ -203,10 +204,14 @@ class CalculatorViewModelTest {
     @Test
     fun `volver a la pantalla reintenta la tasa si el ultimo intento fallo`() = runTest {
         rateRepository.refreshResult = Result.Error(DataError.Network())
-        val viewModel = createViewModel(FakeTimeProvider())
+        val timeProvider = FakeTimeProvider()
+        val viewModel = createViewModel(timeProvider)
         collectState(viewModel)
         val callsAfterOpen = rateRepository.refreshCalls
 
+        // Tras el fallo, el reintento del regreso espera el minuto de enfriamiento: sin él,
+        // volver a la app en cada ON_START encadenaría pasadas de hasta 15 s con la red caída.
+        timeProvider.nowMillis += AppConstants.AUTO_RETRY_AFTER_FAILURE_MILLIS + 1
         viewModel.onIntent(CalculatorIntent.OnResumed)
         advanceUntilIdle()
 

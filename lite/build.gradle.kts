@@ -1,8 +1,8 @@
 // :lite — APK independiente y mínimo: dólar oficial + calculadora. Nada más.
 //
-// No depende de :presentation a propósito: esa capa trae navegación, ajustes, bienvenida,
-// notificaciones y la piel beta. Aquí solo se reutilizan dominio, datos y formato común, y la
-// pantalla es una sola composable.
+// No depende de :presentation a propósito: esa capa trae navegación, ajustes, bienvenida y
+// notificaciones. Aquí solo se reutilizan dominio, datos y formato común, y la pantalla es una
+// sola composable.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.ksp)
@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "com.liebeblack.divtrack.lite"
-        minSdk = 31
+        minSdk = 30
         targetSdk = 37
         versionCode = 2
         versionName = "4.7.13"
@@ -66,8 +66,12 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (releaseSigningReady) {
-                signingConfig = signingConfigs.getByName("release")
+            // Sin keystore de release se firma con la clave de depuración: un APK sin
+            // firmar no se instala (Android lo llama «paquete no válido»).
+            signingConfig = if (releaseSigningReady) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

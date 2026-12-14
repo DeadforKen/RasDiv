@@ -58,15 +58,25 @@ object AppConstants {
     const val STALE_PARALLEL_HOURS: Long = 4
 
     /**
-     * Tiempo desde el último intento a partir del cual volver a una pantalla dispara una
-     * pasada sola.
+     * Tiempo desde la última comprobación a partir del cual volver a una pantalla dispara una
+     * pasada sola. No es el mismo para las dos tasas:
      *
-     * Quince minutos es el intervalo mínimo que admite WorkManager y, a la vez, la frecuencia
-     * con la que la gente vuelve a la app: dentro de esa ventana, lo que se ve ya es una
-     * comprobación de hace un momento. Vive aquí, y no en cada ViewModel, para que el panel y
-     * la calculadora no puedan divergir aplicando la misma regla con números distintos.
+     * - El oficial lo publica el BCV una vez por día bancario. Volver a consultarlo cada
+     *   quince minutos no lo actualiza, solo gasta radio; una hora sigue siendo puntual.
+     * - El paralelo se mueve durante el día, así que conserva la ventana de quince minutos
+     *   (el mínimo de WorkManager y una frecuencia de regreso razonable).
+     *
+     * Vive aquí, y no en cada ViewModel, para que panel y calculadora no puedan divergir.
      */
-    const val RATE_RESUME_REFRESH_AFTER_MILLIS: Long = 15L * 60L * 1000L
+    const val OFFICIAL_RESUME_REFRESH_AFTER_MILLIS: Long = 60L * 60L * 1000L
+    const val PARALLEL_RESUME_REFRESH_AFTER_MILLIS: Long = 15L * 60L * 1000L
+
+    /**
+     * Si la última pasada falló, no se reintenta antes de este tiempo al volver a una
+     * pantalla. Sin esta espera, cada `ON_START` con la red caída lanzaba una pasada completa
+     * que tardaba hasta quince segundos en rendirse. El refresco manual siempre fuerza.
+     */
+    const val AUTO_RETRY_AFTER_FAILURE_MILLIS: Long = 60L * 1000L
 
     /**
      * Circuit breaker de proveedores.

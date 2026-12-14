@@ -50,13 +50,16 @@ data class RateUiModel(
 data class DashboardUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
+
+    /** Hay una pasada en vuelo (inicial, silenciosa o manual). */
+    val isSyncing: Boolean = false,
     val rates: List<RateUiModel> = emptyList(),
     val showParallelRate: Boolean = false,
     val spreadPercentText: String? = null,
     val spreadAbsoluteText: String? = null,
 
-    /** La última sincronización falló. */
-    val isOffline: Boolean = false,
+    /** La última sincronización falló (por red o porque el proveedor respondió mal). */
+    val lastSyncFailed: Boolean = false,
 
     /**
      * El fallo fue de conectividad (y no del proveedor). Decide si tiene sentido ofrecer el
@@ -77,8 +80,12 @@ data class DashboardUiState(
 ) {
     val hasData: Boolean get() = rates.isNotEmpty()
 
-    val visibleRates: List<RateUiModel>
-        get() = if (showParallelRate) rates else rates.filter { it.source == RateSource.OFICIAL }
+    /**
+     * Solo hay carga inicial cuando no hay nada que pintar. Con datos en Room, el panel no
+     * puede ocultarlos detrás de un spinner mientras la red tarda: eso rompía la promesa de
+     * "la UI pinta al instante lo que hay guardado".
+     */
+    val isInitialLoading: Boolean get() = isLoading && rates.isEmpty()
 
     /** Alguna tasa visible viene del "banco que dejó de publicar": merece aviso permanente. */
     val hasStaleData: Boolean

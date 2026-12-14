@@ -35,9 +35,9 @@ import kotlinx.coroutines.launch
  * ViewModel del dashboard. Agnóstico del framework de UI: no importa nada de Compose
  * (solo `lifecycle-viewmodel`), así que se testea en JVM pura.
  *
- * Al abrir, sincroniza primero y mantiene el estado de carga visible para que las tasas
- * guardadas no aparezcan un instante antes de ser reemplazadas. Al terminar, Room entrega
- * el dato actualizado o conserva el último valor si la red falló.
+ * Al abrir, pinta de inmediato lo que haya en Room y sincroniza por detrás: el estado de
+ * carga solo se muestra cuando no hay nada guardado. Al terminar, Room entrega el dato
+ * actualizado o conserva el último valor si la red falló.
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
@@ -60,6 +60,9 @@ class DashboardViewModel @Inject constructor(
 
     private var refreshJob: Job? = null
     private var refreshRequestedByUser = false
+
+    /** Cuándo salió el último intento, para no reintentar en cada regreso tras un fallo. */
+    private var lastAttemptAtMillis: Long = 0L
 
     init {
         observeRatesFromCache()
@@ -92,7 +95,7 @@ class DashboardViewModel @Inject constructor(
 
         val official = current.rates.firstOrNull { rate -> rate.source == RateSource.OFICIAL }
         val isOfficialOld = official == null ||
-            now - official.fetchedAtMillis >= AppConstants.RATE_RESUME_REFRESH_AFTER_MILLIS
+            now - official.fetchedAtMillis >= AppConstants.OFFICIAL_RESUME_REFRESH_AFTER_MILLIS
 
         // Si el paralelo está activado, también hay que vigilar su frescura: no sirve de nada
         // que el oficial esté reciente si la paralela que el usuario quiere ver lleva horas vieja.
@@ -100,14 +103,16 @@ class DashboardViewModel @Inject constructor(
         if (current.showParallelRate) {
             val parallel = current.rates.firstOrNull { rate -> rate.source == RateSource.PARALELO }
             isParallelOld = parallel == null ||
-                now - parallel.fetchedAtMillis >= AppConstants.RATE_RESUME_REFRESH_AFTER_MILLIS
+                now - parallel.fetchedAtMillis >= AppConstants.PARALLEL_RESUME_REFRESH_AFTER_MILLIS
         }
 
         // Dos motivos para salir a la red: el dato en pantalla ya no es fresco, o la última
-        // pasada falló. El segundo pesa tanto como el primero: sin él, el aviso de "sin
-        // conexión" se quedaba encendido hasta quince minutos después de que el usuario
-        // recuperara la red, con la tasa guardada leyéndose como si fuera de ahora.
-        if (isOfficialOld || isParallelOld || current.isOffline) refresh(isUserInitiated = false)
+        // pasada falló. El segundo espera un minuto: si la red sigue caída, volver a la app en
+        // cada `ON_START` no puede encadenar pasadas de quince segundos. El botón manual no
+        // pasa por aquí y siempre fuerza.
+        val retryDue = current.lastSyncFailed &&
+            now - lastAttemptAtMillis >= AppConstants.AUTO_RETRY_AFTER_FAILURE_MILLIS
+        if (isOfficialOld || isParallelOld || retryDue) refresh(isUserInitiated = false)
     }
 
     private fun observeRatesFromCache() {
@@ -158,18 +163,24 @@ class DashboardViewModel @Inject constructor(
 
         refreshRequestedByUser = isUserInitiated
         return viewModelScope.launch {
-            if (isUserInitiated) {
-                _state.update { it.copy(isRefreshing = true) }
+            // Una sola emisión: dos updates seguidos recomponían el panel y el widget
+            // intermedios sin que el usuario llegara a ver nada.
+            _state.update {
+                it.copy(
+                    isRefreshing = isUserInitiated || it.isRefreshing,
+                    isSyncing = true,
+                )
             }
 
             try {
+                lastAttemptAtMillis = timeProvider.nowMillis()
                 when (val result = syncRates(force = isUserInitiated)) {
                     is Result.Success -> {
                         val summary = result.data
                         _state.update {
                             it.copy(
                                 isRefreshing = false,
-                                isOffline = false,
+                                lastSyncFailed = false,
                                 isConnectivityProblem = false,
                                 errorText = null,
                             )
@@ -194,12 +205,12 @@ class DashboardViewModel @Inject constructor(
                         val isConnectivity = error is DataError.Network
                         // Se lee ANTES de actualizar el estado: distingue el primer fallo de
                         // un reintento silencioso que vuelve a fallar igual.
-                        val wasOffline = _state.value.isOffline
+                        val alreadyFailed = _state.value.lastSyncFailed
 
                         _state.update {
                             it.copy(
                                 isRefreshing = false,
-                                isOffline = true,
+                                lastSyncFailed = true,
                                 isConnectivityProblem = isConnectivity,
                                 errorText = error.toUiText(),
                             )
@@ -215,7 +226,7 @@ class DashboardViewModel @Inject constructor(
                         // a la pestaña mientras no hay red no puede convertirse en una ristra
                         // de snackbars. Solo se avisa cuando hay algo nuevo que contar (el
                         // primer fallo, o una pasada que pidió el usuario).
-                        if (isUserInitiated || !wasOffline) {
+                        if (isUserInitiated || !alreadyFailed) {
                             _effects.emit(
                                 DashboardEffect.ShowMessage(
                                     when {
@@ -235,7 +246,7 @@ class DashboardViewModel @Inject constructor(
                 }
             } finally {
                 refreshRequestedByUser = false
-                _state.update { it.copy(isLoading = false, isRefreshing = false) }
+                _state.update { it.copy(isLoading = false, isRefreshing = false, isSyncing = false) }
             }
         }.also { refreshJob = it }
     }

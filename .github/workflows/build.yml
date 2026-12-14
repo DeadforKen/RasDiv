@@ -22,7 +22,7 @@ permissions:
 env:
   ANDROID_API: "37.0"
   ANDROID_BUILD_TOOLS: "37.0.0"
-  GRADLE_VERSION: "9.6.0"
+  GRADLE_VERSION: "9.9.2"
 
 jobs:
   build:

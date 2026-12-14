@@ -2,6 +2,7 @@ package com.liebeblack.divtrack.presentation.dashboard
 
 import com.liebeblack.divtrack.core.common.error.DataError
 import com.liebeblack.divtrack.core.common.result.Result
+import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.domain.model.ExchangeRate
 import com.liebeblack.divtrack.domain.model.ProviderFailure
 import com.liebeblack.divtrack.domain.model.RateSource
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,14 +73,16 @@ class DashboardViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(listOf(RateSource.OFICIAL), viewModel.state.value.visibleRates.map { it.source })
+        assertFalse(viewModel.state.value.showParallelRate)
+        assertEquals(2, viewModel.state.value.rates.size)
 
         settingsRepository.settings.value = settingsRepository.settings.value.copy(showParallelRate = true)
         advanceUntilIdle()
 
+        assertTrue(viewModel.state.value.showParallelRate)
         assertEquals(
             listOf(RateSource.OFICIAL, RateSource.PARALELO),
-            viewModel.state.value.visibleRates.map { it.source },
+            viewModel.state.value.rates.map { it.source },
         )
     }
 
@@ -97,7 +101,7 @@ class DashboardViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2, viewModel.state.value.rates.size)
-        assertTrue(viewModel.state.value.isOffline)
+        assertTrue(viewModel.state.value.lastSyncFailed)
         assertEquals(
             DashboardEffect.ShowMessage(UiText.Res(R.string.msg_offline_showing_cache)),
             effects.single(),
@@ -169,7 +173,7 @@ class DashboardViewModelTest {
                 RateSource.OFICIAL,
                 859.06,
                 previousClose = null,
-                fetchedAtMillis = NOW_MILLIS - 40 * MINUTE_MILLIS,
+                fetchedAtMillis = NOW_MILLIS - 70 * MINUTE_MILLIS,
             ),
         )
 
@@ -206,18 +210,47 @@ class DashboardViewModelTest {
         collectEffects(viewModel, effects)
         advanceUntilIdle()
 
-        assertTrue(viewModel.state.value.isOffline)
+        assertTrue(viewModel.state.value.lastSyncFailed)
         val callsAfterOpen = rateRepository.refreshCalls
         effects.clear()
 
+        // Pasó un minuto desde el fallo: el regreso a la pantalla ya puede reintentar.
+        timeProvider.nowMillis += AppConstants.AUTO_RETRY_AFTER_FAILURE_MILLIS + 1
         viewModel.onIntent(DashboardIntent.OnResumed)
         advanceUntilIdle()
 
         // La red pudo volver mientras la app seguía mostrando el dato guardado: el regreso a
-        // la pantalla es el momento de reintentar, sin esperar a que el dato cumpla 15 minutos.
+        // la pantalla es el momento de reintentar, sin esperar a que el dato cumpla su ventana.
         assertEquals(callsAfterOpen + 1, rateRepository.refreshCalls)
         // Y sin repetir el aviso: el panel ya tiene su aviso permanente con la causa.
         assertTrue("un reintento silencioso no repite el snackbar", effects.isEmpty())
+    }
+
+    @Test
+    fun `un fallo reciente no se reintenta en cada regreso`() = runTest {
+        val timeProvider = FakeTimeProvider(nowMillis = NOW_MILLIS)
+        rateRepository.rates.value = listOf(
+            rate(
+                RateSource.OFICIAL,
+                859.06,
+                previousClose = null,
+                fetchedAtMillis = NOW_MILLIS - MINUTE_MILLIS,
+            ),
+        )
+        rateRepository.refreshResult = Result.Error(DataError.Timeout())
+
+        val viewModel = createViewModel(timeProvider)
+        advanceUntilIdle()
+        val callsAfterOpen = rateRepository.refreshCalls
+
+        viewModel.onIntent(DashboardIntent.OnResumed)
+        advanceUntilIdle()
+        assertEquals("no se reintenta dentro del minuto de espera", callsAfterOpen, rateRepository.refreshCalls)
+
+        timeProvider.nowMillis += AppConstants.AUTO_RETRY_AFTER_FAILURE_MILLIS + 1
+        viewModel.onIntent(DashboardIntent.OnResumed)
+        advanceUntilIdle()
+        assertEquals(callsAfterOpen + 1, rateRepository.refreshCalls)
     }
 
     private fun TestScope.createViewModel(

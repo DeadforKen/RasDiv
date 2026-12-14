@@ -1,5 +1,8 @@
 package com.liebeblack.divtrack.presentation.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -149,6 +152,11 @@ private fun DivTrackNavigation(appVersion: String) {
                 // mismo decide cuándo refrescar al volver a la pantalla (ver ADR 29).
                 rememberViewModelStoreNavEntryDecorator(),
             ),
+            // Cambiar de pestaña es instantáneo: cada transición anima una capa a pantalla
+            // completa y en una GPU de gama baja eso son fotogramas perdidos justo cuando el
+            // usuario acaba de tocar. Volver atrás también es inmediato, sin deslizamiento.
+            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
             entryProvider = entryProvider,
         )
     }

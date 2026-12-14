@@ -71,13 +71,15 @@ class RateNotificationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val loading = getString(R.string.notification_loading)
-        // El sistema exige `startForeground` en los primeros segundos; se publica ya un texto
-        // honesto ("Obteniendo tasas…") y el flujo lo sustituye en cuanto Room emite.
+        // El sistema exige `startForeground` en cada arranque, pero volver a pintar
+        // "Obteniendo tasas…" cuando el servicio ya tenía las cifras las borraba de la
+        // notificación y nada las reponía: Room no emite si el dato no cambió. El texto de
+        // carga solo se usa en el primer arranque; si ya hay uno real, se reutiliza.
+        val text = lastNotificationText ?: getString(R.string.notification_loading)
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(contentText = loading, expandedText = loading),
+            buildNotification(contentText = text, expandedText = text),
             foregroundServiceType(),
         )
         return START_STICKY

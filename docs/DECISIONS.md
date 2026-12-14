@@ -230,6 +230,14 @@ las APIs de rendimiento que usa (splashes nativos, edge-to-edge, blur y animacio
 sistema). Subir el mínimo permite, además, reducir el APK al no arrastrar código de
 compatibilidad para versiones que ya no reciben soporte.
 
+**Enmienda (2026-12-14).** El mínimo baja a **API 30 (Android 11)** por petición de producto:
+hay teléfonos de gama baja que siguen en 11 y son parte del público. No se pierde nada: el
+código no usa *blur* de `RenderEffect` ni ninguna API exclusiva de 31; `java.time` existe desde
+API 26; el splash, edge-to-edge, los `PendingIntent` inmutables y WorkManager funcionan con las
+librerías de compatibilidad; y el servicio en primer plano ya tenía sus dos ramas (`dataSync`
+en 30–33, `specialUse` en 34+). El resto de decisiones (sin ramas de compatibilidad, sin
+`desugaring`) sigue igual.
+
 ---
 
 ## 15. `UiText` en lugar de `Context` en los ViewModel
@@ -927,7 +935,8 @@ nada lo explicara:
   de esa pasada usen el mismo instante.
 - **Al volver a una pantalla se reintenta por dos motivos:** el dato superó la ventana de
   frescura (15 min) **o** la última pasada falló. La ventana vive en `AppConstants`
-  (`RATE_RESUME_REFRESH_AFTER_MILLIS`) para que el panel y la calculadora no puedan divergir
+  (`RATE_RESUME_REFRESH_AFTER_MILLIS`, hoy dividida en `OFFICIAL_RESUME_REFRESH_AFTER_MILLIS`
+  y `PARALLEL_RESUME_REFRESH_AFTER_MILLIS`) para que el panel y la calculadora no puedan divergir
   aplicando la misma regla con números distintos, y dentro de una ventana aún vigente no se
   gasta radio. Un reintento silencioso que vuelve a fallar igual no repite el snackbar (el aviso
   permanente ya cuenta la causa): volver a la pestaña sin red no puede convertirse en una

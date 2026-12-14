@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,25 +11,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liebeblack.divtrack.domain.model.TrendDirection
 import com.liebeblack.divtrack.presentation.R
+import com.liebeblack.divtrack.presentation.common.contentDescriptionRes
 import com.liebeblack.divtrack.presentation.theme.DivTrackThemeTokens
 import com.liebeblack.divtrack.presentation.theme.Spacing
 import com.liebeblack.divtrack.presentation.theme.tabular
@@ -44,8 +45,13 @@ import com.liebeblack.divtrack.presentation.theme.tabular
  * y el bloque interior quedaba alineado a la izquierda dentro de una tarjeta que la
  * pantalla centra. La franja superior da el mismo código de color sin costo de ancho.
  *
- * [isHero] da máxima jerarquía a la tasa oficial con cifra Black grande y centrada; el
- * paralelo conserva una escala secundaria.
+ * [isHero] da máxima jerarquía a la tasa oficial con cifra grande y centrada; el paralelo
+ * conserva una escala secundaria. Las cifras usan [TextAutoSize]: el texto baja de tamaño
+ * hasta caber en una línea, así que un monto largo o una escala de fuente grande no termina
+ * en puntos suspensivos.
+ *
+ * [isLoading] es solo la primera carga, cuando no hay nada guardado. Con datos en pantalla
+ * se usa [isSyncing], que añade "Actualizando…" al pie sin tapar la cifra.
  *
  * Composable sin estado (primitivas + lambda): Compose puede saltarse la recomposición
  * cuando nada cambia, que es exactamente lo que buscamos en gama baja.
@@ -64,6 +70,7 @@ fun RateCard(
     isStale: Boolean = false,
     isHero: Boolean = false,
     isLoading: Boolean = false,
+    isSyncing: Boolean = false,
 ) {
     val colors = DivTrackThemeTokens.colors
     val trendColor = when (trend) {
@@ -73,8 +80,20 @@ fun RateCard(
     }
     val emphasisColor = if (isHero) accentColor else colors.parallelMuted
 
+    // TalkBack lee una sola frase con la cifra, la dirección y la fuente. Sin esto recorre
+    // seis textos sueltos y el usuario tiene que reconstruir la tarjeta de memoria.
+    val accessibilityText = stringResource(
+        R.string.rate_card_a11y,
+        title,
+        valueText,
+        stringResource(trend.contentDescriptionRes()),
+        providerText,
+    )
+
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = accessibilityText },
         shape = MaterialTheme.shapes.large,
         color = if (isHero) {
             colors.officialSurface
@@ -125,68 +144,43 @@ fun RateCard(
 
                 Spacer(modifier = Modifier.height(if (isHero) Spacing.lg else Spacing.md))
 
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val fontScale = LocalDensity.current.fontScale
-                    if (isLoading) {
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         CircularProgressIndicator(
-                            modifier = Modifier
-                                .size(if (isHero) 40.dp else 32.dp)
-                                .align(Alignment.Center),
+                            modifier = Modifier.size(if (isHero) 40.dp else 32.dp),
                             color = emphasisColor,
                             strokeWidth = if (isHero) 4.dp else 3.dp,
                         )
-                    } else if (isHero) {
-                        // ── Cifra principal oficial: máxima jerarquía visual ──
-                        val heroFontSize = remember(maxWidth, valueText, fontScale) {
-                            val preferredFontSize = when {
-                                fontScale >= 1.3f -> 40f
-                                maxWidth >= 340.dp -> 72f
-                                maxWidth >= 280.dp -> 60f
-                                else -> 48f
-                            }
-                            val widthLimitedFontSize = if (valueText.isNotEmpty()) {
-                                maxWidth.value * 0.94f / (valueText.length * 0.52f * fontScale)
-                            } else {
-                                preferredFontSize
-                            }
-                            minOf(preferredFontSize, widthLimitedFontSize)
-                                .coerceAtLeast(28f)
-                        }
-
-                        Text(
-                            text = valueText,
-                            style = MaterialTheme.typography.displayLarge.tabular().copy(
-                                fontSize = heroFontSize.sp,
-                                lineHeight = (heroFontSize * 1.1f).sp,
+                    }
+                } else {
+                    Text(
+                        text = valueText,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = if (isHero) {
+                            MaterialTheme.typography.displayLarge.tabular().copy(
+                                lineHeight = TextUnit.Unspecified,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-1.5).sp,
-                            ),
-                            color = emphasisColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        // ── Tasa paralela: escala secundaria ──
-                        val parallelBase = MaterialTheme.typography.displaySmall.tabular()
-                        val parallelStyle = remember(valueText, emphasisColor) {
-                            parallelBase.copy(
-                                fontSize = 26.sp,
-                                lineHeight = 32.sp,
+                            )
+                        } else {
+                            MaterialTheme.typography.displaySmall.tabular().copy(
+                                lineHeight = TextUnit.Unspecified,
                                 fontWeight = FontWeight.Bold,
                             )
-                        }
-                        Text(
-                            text = valueText,
-                            style = parallelStyle,
-                            color = emphasisColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                        },
+                        color = emphasisColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = if (isHero) 24.sp else 16.sp,
+                            maxFontSize = if (isHero) 72.sp else 26.sp,
+                            stepSize = 1.sp,
+                        ),
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(if (isHero) Spacing.md else Spacing.sm))
@@ -224,6 +218,8 @@ fun RateCard(
                                     },
                                     color = if (isHero) trendColor else colors.parallelMuted,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -269,18 +265,21 @@ fun RateCard(
                     )
                 }
 
-                if (checkedAtText != null) {
+                val checkedLine = listOfNotNull(
+                    checkedAtText,
+                    if (isSyncing) stringResource(R.string.rate_updating) else null,
+                ).joinToString(separator = " · ")
+
+                if (checkedLine.isNotEmpty()) {
                     // Después de la publicación, no antes: primero CUÁNDO cambió la tasa y luego
                     // cuándo la comprobó la app, que es el orden en que se leen los dos datos.
-                    // Esta línea es la que se mueve en cada comprobación con éxito, incluso
-                    // cuando el valor (y la fecha del proveedor) no cambian.
                     Spacer(
                         modifier = Modifier.height(
                             if (updatedAtText != null || isStale) Spacing.xs else Spacing.sm,
                         ),
                     )
                     Text(
-                        text = checkedAtText,
+                        text = checkedLine,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isHero) {
@@ -289,7 +288,7 @@ fun RateCard(
                             colors.parallelMuted
                         },
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

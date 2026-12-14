@@ -4,31 +4,31 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -104,157 +105,206 @@ fun SettingsScreen(
 ) {
     Scaffold(
         modifier = modifier,
+        // Igual que panel y calculadora: sin fondo propio, el `Surface` de arriba ya pinta
+        // el color del tema una sola vez por fotograma.
+        containerColor = Color.Transparent,
         topBar = {
-            CenterAlignedTopAppBar(title = { Text(text = stringResource(R.string.settings_title)) })
+            CenterAlignedTopAppBar(
+                title = { Text(text = stringResource(R.string.settings_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
         },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
+            // `LazyColumn` y no `Column` con scroll: Ajustes tiene muchas tarjetas y en un CPU
+            // de gama baja componerlas todas al entrar cuesta fotogramas. Así solo se compone
+            // lo que cabe en pantalla y el resto se crea al desplazar.
+            LazyColumn(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .widthIn(max = 720.dp)
-                    .fillMaxWidth()
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = Spacing.lg,
-                        end = Spacing.lg,
-                        top = padding.calculateTopPadding() + Spacing.sm,
-                        bottom = padding.calculateBottomPadding() + Spacing.xl,
-                    ),
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = Spacing.lg,
+                    end = Spacing.lg,
+                    top = padding.calculateTopPadding() + Spacing.sm,
+                    bottom = padding.calculateBottomPadding() + Spacing.xl,
+                ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
-                SettingsCard(
-                    title = stringResource(R.string.settings_theme),
-                    helper = stringResource(R.string.settings_theme_helper),
-                ) {
-                    SegmentedSelector(
-                        options = ThemeMode.entries,
-                        selected = state.themeMode,
-                        onSelect = { mode -> onIntent(SettingsIntent.SelectTheme(mode)) },
-                        label = { mode -> stringResource(mode.labelRes()) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                item(key = "theme") {
+                    SettingsCard(
+                        title = stringResource(R.string.settings_theme),
+                        helper = stringResource(R.string.settings_theme_helper),
+                    ) {
+                        SegmentedSelector(
+                            options = ThemeMode.entries,
+                            selected = state.themeMode,
+                            onSelect = { mode -> onIntent(SettingsIntent.SelectTheme(mode)) },
+                            label = { mode -> stringResource(mode.labelRes()) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
 
-                SettingsCard(
-                    title = stringResource(R.string.settings_default_source),
-                    helper = stringResource(R.string.settings_default_source_helper),
-                ) {
-                    SegmentedSelector(
-                        options = RateSource.ordered(),
-                        selected = state.defaultSource,
-                        onSelect = { source -> onIntent(SettingsIntent.SelectDefaultSource(source)) },
-                        label = { source -> stringResource(source.labelRes()) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                item(key = "default-source") {
+                    SettingsCard(
+                        title = stringResource(R.string.settings_default_source),
+                        helper = stringResource(R.string.settings_default_source_helper),
+                    ) {
+                        SegmentedSelector(
+                            options = RateSource.ordered(),
+                            selected = state.defaultSource,
+                            onSelect = { source ->
+                                onIntent(SettingsIntent.SelectDefaultSource(source))
+                            },
+                            label = { source -> stringResource(source.labelRes()) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
 
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_show_parallel_rate),
-                    helper = stringResource(R.string.settings_show_parallel_rate_helper),
-                    checked = state.showParallelRate,
-                    onCheckedChange = { enabled ->
-                        onIntent(SettingsIntent.SetShowParallelRate(enabled))
-                    },
-                )
-
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_persistent_notification),
-                    helper = stringResource(R.string.settings_persistent_notification_helper),
-                    checked = state.enablePersistentNotification,
-                    onCheckedChange = { enabled ->
-                        onIntent(SettingsIntent.SetEnablePersistentNotification(enabled))
-                    },
-                )
-
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_hide_unofficial_rate),
-                    helper = stringResource(R.string.settings_hide_unofficial_rate_helper),
-                    checked = state.hideUnofficialRate,
-                    onCheckedChange = { enabled ->
-                        onIntent(SettingsIntent.SetHideUnofficialRate(enabled))
-                    },
-                )
-
-                SettingsCard(
-                    title = stringResource(R.string.settings_custom_rates),
-                    helper = stringResource(R.string.settings_custom_rates_helper),
-                ) {
-                    CustomRateField(
-                        value = state.customOfficialRate,
-                        label = stringResource(R.string.settings_custom_official_rate),
-                        onCommit = { rate -> onIntent(SettingsIntent.SetCustomOfficialRate(rate)) },
-                    )
-
-                    Spacer(modifier = Modifier.height(Spacing.sm))
-
-                    CustomRateField(
-                        value = state.customParallelRate,
-                        label = stringResource(R.string.settings_custom_parallel_rate),
-                        onCommit = { rate -> onIntent(SettingsIntent.SetCustomParallelRate(rate)) },
-                    )
-                }
-
-                SettingsCard(
-                    title = stringResource(R.string.settings_provider),
-                    helper = stringResource(R.string.settings_provider_helper),
-                ) {
-                    SegmentedSelector(
-                        options = ProviderOptions,
-                        selected = state.defaultProviderId ?: AUTOMATIC_PROVIDER_ID,
-                        onSelect = { providerId ->
-                            onIntent(
-                                SettingsIntent.SelectProvider(
-                                    providerId.takeUnless { it == AUTOMATIC_PROVIDER_ID },
-                                ),
-                            )
+                item(key = "show-parallel") {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_show_parallel_rate),
+                        helper = stringResource(R.string.settings_show_parallel_rate_helper),
+                        checked = state.showParallelRate,
+                        onCheckedChange = { enabled ->
+                            onIntent(SettingsIntent.SetShowParallelRate(enabled))
                         },
-                        label = { providerId -> stringResource(providerLabelRes(providerId)) },
-                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_auto_sync),
-                    helper = stringResource(R.string.settings_auto_sync_helper),
-                    checked = state.autoSyncEnabled,
-                    onCheckedChange = { enabled -> onIntent(SettingsIntent.SetAutoSync(enabled)) },
-                )
+                item(key = "notification") {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_persistent_notification),
+                        helper = stringResource(R.string.settings_persistent_notification_helper),
+                        checked = state.enablePersistentNotification,
+                        onCheckedChange = { enabled ->
+                            onIntent(SettingsIntent.SetEnablePersistentNotification(enabled))
+                        },
+                    )
+                }
+
+                item(key = "hide-unofficial") {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_hide_unofficial_rate),
+                        helper = stringResource(R.string.settings_hide_unofficial_rate_helper),
+                        checked = state.hideUnofficialRate,
+                        onCheckedChange = { enabled ->
+                            onIntent(SettingsIntent.SetHideUnofficialRate(enabled))
+                        },
+                    )
+                }
+
+                item(key = "custom-rates") {
+                    SettingsCard(
+                        title = stringResource(R.string.settings_custom_rates),
+                        helper = stringResource(R.string.settings_custom_rates_helper),
+                    ) {
+                        CustomRateField(
+                            value = state.customOfficialRate,
+                            label = stringResource(R.string.settings_custom_official_rate),
+                            onCommit = { rate ->
+                                onIntent(SettingsIntent.SetCustomOfficialRate(rate))
+                            },
+                        )
+
+                        Spacer(modifier = Modifier.height(Spacing.sm))
+
+                        CustomRateField(
+                            value = state.customParallelRate,
+                            label = stringResource(R.string.settings_custom_parallel_rate),
+                            onCommit = { rate ->
+                                onIntent(SettingsIntent.SetCustomParallelRate(rate))
+                            },
+                        )
+                    }
+                }
+
+                item(key = "provider") {
+                    SettingsCard(
+                        title = stringResource(R.string.settings_provider),
+                        helper = stringResource(R.string.settings_provider_helper),
+                    ) {
+                        SegmentedSelector(
+                            options = ProviderOptions,
+                            selected = state.defaultProviderId ?: AUTOMATIC_PROVIDER_ID,
+                            onSelect = { providerId ->
+                                onIntent(
+                                    SettingsIntent.SelectProvider(
+                                        providerId.takeUnless { it == AUTOMATIC_PROVIDER_ID },
+                                    ),
+                                )
+                            },
+                            label = { providerId -> stringResource(providerLabelRes(providerId)) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                item(key = "auto-sync") {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_auto_sync),
+                        helper = stringResource(R.string.settings_auto_sync_helper),
+                        checked = state.autoSyncEnabled,
+                        onCheckedChange = { enabled -> onIntent(SettingsIntent.SetAutoSync(enabled)) },
+                    )
+                }
 
                 // La frecuencia y el ajuste de red solo se ofrecen si la sincronización está
                 // encendida: un control activo que no hace nada es peor que no mostrarlo.
                 if (state.autoSyncEnabled) {
-                    SettingsCard(title = stringResource(R.string.settings_interval)) {
-                        SegmentedSelector(
-                            options = SyncIntervalOptions,
-                            selected = state.syncIntervalMinutes,
-                            onSelect = { minutes -> onIntent(SettingsIntent.SetSyncInterval(minutes)) },
-                            label = { minutes ->
-                                if (minutes % 60 == 0) {
-                                    stringResource(R.string.settings_interval_hours, minutes / 60)
-                                } else {
-                                    stringResource(R.string.settings_interval_minutes, minutes)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    item(key = "interval") {
+                        SettingsCard(title = stringResource(R.string.settings_interval)) {
+                            SegmentedSelector(
+                                options = SyncIntervalOptions,
+                                selected = state.syncIntervalMinutes,
+                                onSelect = { minutes ->
+                                    onIntent(SettingsIntent.SetSyncInterval(minutes))
+                                },
+                                label = { minutes ->
+                                    if (minutes % 60 == 0) {
+                                        stringResource(
+                                            R.string.settings_interval_hours,
+                                            minutes / 60,
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.settings_interval_minutes,
+                                            minutes,
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_wifi_only),
-                        helper = stringResource(R.string.settings_wifi_only_helper),
-                        checked = state.syncOnWifiOnly,
-                        onCheckedChange = { enabled -> onIntent(SettingsIntent.SetWifiOnly(enabled)) },
+                    item(key = "wifi-only") {
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.settings_wifi_only),
+                            helper = stringResource(R.string.settings_wifi_only_helper),
+                            checked = state.syncOnWifiOnly,
+                            onCheckedChange = { enabled ->
+                                onIntent(SettingsIntent.SetWifiOnly(enabled))
+                            },
+                        )
+                    }
+                }
+
+                item(key = "providers-status") {
+                    ProvidersStatusCard(
+                        state = state,
+                        onCheckProviders = onCheckProviders,
                     )
                 }
 
-                ProvidersStatusCard(
-                    state = state,
-                    onCheckProviders = onCheckProviders,
-                )
-
-                AboutCard(appVersion = appVersion)
+                item(key = "about") {
+                    AboutCard(appVersion = appVersion)
+                }
             }
         }
         TopSnackbarHost(
@@ -265,9 +315,9 @@ fun SettingsScreen(
 }
 
 /**
- * Diagnóstico de fuentes: un botón que consulta las tres APIs de verdad y pinta el
- * resultado por proveedor. Se muestra qué rate trajo cada una, para que el usuario pueda
- * distinguir "está caído" de "respondió pero sin tasas útiles".
+ * Diagnóstico de fuentes: un botón que consulta todas las APIs de verdad y pinta el
+ * resultado por proveedor. Se muestra qué tasa y qué cifra trajo cada una, para que el usuario
+ * pueda distinguir "está caído" de "respondió pero sin tasas útiles".
  */
 @Composable
 private fun ProvidersStatusCard(
@@ -275,6 +325,12 @@ private fun ProvidersStatusCard(
     onCheckProviders: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // El cálculo recorre cuatro listas: se hace una vez por diagnóstico, no en cada
+    // recomposición (cada tecla de un campo de Ajustes recompone la pantalla).
+    val disagreements = remember(state.providerDiagnostics) {
+        state.providerDiagnostics?.disagreements().orEmpty()
+    }
+
     SettingsCard(
         title = stringResource(R.string.settings_providers_status_title),
         helper = stringResource(R.string.settings_providers_status_helper),
@@ -283,7 +339,9 @@ private fun ProvidersStatusCard(
         Button(
             onClick = onCheckProviders,
             enabled = !state.isCheckingProviders,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
         ) {
             if (state.isCheckingProviders) {
                 CircularProgressIndicator(
@@ -305,7 +363,60 @@ private fun ProvidersStatusCard(
         }
 
         val diagnostics = state.providerDiagnostics
+        if (diagnostics == null && !state.isCheckingProviders) {
+            Text(
+                text = stringResource(R.string.settings_providers_status_empty),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         if (diagnostics != null) {
+            // Dos fuentes del mismo tipo que no coinciden es justo lo que el usuario necesita
+            // saber antes de convertir: no es un fallo de red, es una cifra dudosa.
+            disagreements.forEach { disagreement ->
+                val sourceLabel = RateSource.fromKey(disagreement.sourceKey)
+                    ?.let { source -> stringResource(source.labelRes()) }
+                    ?: disagreement.sourceKey
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_providers_disagree,
+                                sourceLabel,
+                                CurrencyFormatters.percent(
+                                    disagreement.percentSpread,
+                                    withSign = false,
+                                ),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = disagreement.values.joinToString(separator = " · ") { value ->
+                                "${value.providerId}: ${CurrencyFormatters.bolivars(value.value)}"
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
             diagnostics.statuses.forEach { status ->
                 ProviderStatusRow(status = status)
             }
@@ -333,10 +444,12 @@ private fun ProviderStatusRow(status: ProviderStatus, modifier: Modifier = Modif
     }
     // La edad del dato es parte del diagnóstico: "OK" con un dato de ayer es justamente
     // el caso del banco que dejó de publicar, y así se lee.
-    val lastUpdatedText = status.lastUpdatedAtMillis?.let { millis ->
-        // `publishedAt` y no `timestamp`: el oficial llega fechado a medianoche y "30 sep ·
-        // 00:00" haría creer que el BCV publicó a esa hora.
-        runCatching { CurrencyFormatters.publishedAt(Instant.ofEpochMilli(millis)) }.getOrNull()
+    val lastUpdatedText = remember(status.lastUpdatedAtMillis) {
+        status.lastUpdatedAtMillis?.let { millis ->
+            // `publishedAt` y no `timestamp`: el oficial llega fechado a medianoche y "30 sep ·
+            // 00:00" haría creer que el BCV publicó a esa hora.
+            runCatching { CurrencyFormatters.publishedAt(Instant.ofEpochMilli(millis)) }.getOrNull()
+        }
     }
 
     Surface(
@@ -379,6 +492,23 @@ private fun ProviderStatusRow(status: ProviderStatus, modifier: Modifier = Modif
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            // La cifra de cada fuente, no solo un "OK": el diagnóstico ya la descargó.
+            status.rateValues.entries.forEach { (sourceKey, value) ->
+                val sourceLabel = RateSource.fromKey(sourceKey)
+                    ?.let { source -> stringResource(source.labelRes()) }
+                    ?: sourceKey
+                Text(
+                    text = stringResource(
+                        R.string.provider_rate_value,
+                        sourceLabel,
+                        CurrencyFormatters.bolivars(value),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (status.isOk) {
                 Text(
                     text = lastUpdatedText

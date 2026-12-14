@@ -204,9 +204,14 @@ class CalculatorViewModel @Inject constructor(
      * dos minutos no gasta radio.
      */
     private fun onResumed() {
-        val needsCheck = lastAttemptFailed ||
-            timeProvider.nowMillis() - lastAttemptMillis >= AppConstants.RATE_RESUME_REFRESH_AFTER_MILLIS
-        if (needsCheck) refresh()
+        val now = timeProvider.nowMillis()
+        // La calculadora puede usar cualquiera de las dos tasas, así que conserva la ventana
+        // corta (paralelo). Un fallo reciente espera un minuto antes de reintentar solo.
+        val retryDue = lastAttemptFailed &&
+            now - lastAttemptMillis >= AppConstants.AUTO_RETRY_AFTER_FAILURE_MILLIS
+        val rateIsOld = now - lastAttemptMillis >=
+            AppConstants.PARALLEL_RESUME_REFRESH_AFTER_MILLIS
+        if (retryDue || rateIsOld) refresh()
     }
 
     /**

@@ -34,9 +34,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 /**
- * Grafo de red. Un único `OkHttpClient` (pool de conexiones y caché compartidos) y cuatro
- * instancias de Retrofit que solo cambian de `baseUrl`: DolarAPI, Yadio, ExchangeRate-API y
- * DolarVZLA.
+ * Grafo de red. Un único `OkHttpClient` (un solo pool de conexiones y de hilos) compartido por
+ * cuatro Retrofit que solo cambian de `baseUrl`: DolarAPI, Yadio, ExchangeRate-API y DolarVZLA.
+ * No hay caché HTTP a propósito: Room es la única caché de la app y una respuesta guardada por
+ * OkHttp podría devolver una cifra vieja sin pasar por la regla de frescura.
  */
 @Module
 @InstallIn(SingletonComponent::class)
