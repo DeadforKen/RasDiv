@@ -25,7 +25,7 @@ Lo que sigue se comprobó **ejecutando** cosas, no asumiendo:
 | `api.dolarvzla.com` | **descartada**: responde 401, requiere clave privada |
 | `criptoya.com/api/USD/VES` | **descartada**: responde 422 en las variantes probadas |
 | `:app:assembleDebug` | **BUILD SUCCESSFUL** (2026-12-14) · tres APK por ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`) de ~**73 MB** cada uno, sin minificar · con `minSdk 30` (Android 11) |
-| `:app:assembleRelease` | **BUILD SUCCESSFUL** (2026-12-14) con R8 y `shrinkResources` · APK **sin firmar** de ~**3,7 MB** por ABI · Lite, ~3,1 MB |
+| `:app:assembleRelease` | **BUILD SUCCESSFUL** (2026-12-14) con R8 y `shrinkResources` · APK de ~**3,7 MB** por ABI, firmado con la clave de depuración si no hay secretos de release · Lite, ~3,1 MB |
 | Tests JVM de todos los módulos | **142 casos, 0 fallos** (`test`, 2026-12-14) |
 | `:app:lintDebug` | 1 error pendiente: ruta de Windows sin escapar en `local.properties` (archivo local, fuera de git) |
 
@@ -121,6 +121,11 @@ cp local.properties.example local.properties   # opcional: personaliza las URLs 
 Si la ruta del proyecto tiene caracteres no ASCII (esta carpeta se llama `Níkolas`), AGP aborta
 con un error de *path check*. En Windows, añade `-Pandroid.overridePathCheck=true` a cada
 invocación de Gradle; no hace falta tocar `gradle.properties`.
+
+**Firma del release local.** Sin los cuatro secretos de firma, `assembleRelease` firma el APK
+con la **clave de depuración**. Así se puede instalar: un APK sin firmar se rechaza como
+«paquete no válido». Con secretos, se usa la clave real. No instales una versión de un canal
+sobre otra de distinto canal sin desinstalar antes, porque Android rechaza el cambio de firma.
 
 Sin `local.properties` **también compila**: las URLs base caen a los endpoints públicos
 verificados. Ninguna URL está escrita en el código Kotlin: entran por `BuildConfig` desde

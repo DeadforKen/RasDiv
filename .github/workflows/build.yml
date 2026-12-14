@@ -23,6 +23,10 @@ env:
   ANDROID_API: "37.0"
   ANDROID_BUILD_TOOLS: "37.0.0"
   GRADLE_VERSION: "9.9.2"
+  # El repositorio usa formato de objetos SHA-256. `actions/checkout` crea el repo con
+  # `git init`, y sin esto nace en SHA-1: el fetch falla con
+  # "mismatched algorithms: client sha1; server sha256".
+  GIT_DEFAULT_HASH: "sha256"
 
 jobs:
   build:
@@ -439,9 +443,10 @@ jobs:
             echo ""
             echo "### Instalación"
             echo ""
-            echo "1. Descarga el APK de la arquitectura de tu teléfono (la mayoría son \`arm64-v8a\`; los emuladores, \`x86_64\`). Si quieres la app mínima, usa \`DivTrack-Lite-${VERSION}.apk\`, que sirve para cualquier arquitectura."
+            echo "1. Descarga el APK de la arquitectura de tu teléfono: casi todos los equipos de 2020 en adelante son \`arm64-v8a\`; \`x86_64\` es solo para emuladores. Si quieres la app mínima, usa \`DivTrack-Lite-${VERSION}.apk\`, que sirve para cualquier arquitectura."
             echo "2. Abre el archivo y confirma la instalación; Android puede pedir permitir"
             echo "   «instalar apps desconocidas» para el navegador o el explorador de archivos."
+            echo "3. Si tenías instalada otra versión firmada con otra clave (por ejemplo, un APK de depuración), desinstálala primero: Android no permite cambiar la firma sobre una app ya instalada."
             echo ""
             echo "> La calculadora y las tasas funcionan sin conexión con el último dato guardado."
           } > release-notes.md
